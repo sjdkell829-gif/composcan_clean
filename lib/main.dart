@@ -28,8 +28,7 @@ class MiPagina extends StatefulWidget {
 
 class _MiPaginaState extends State<MiPagina>
     with SingleTickerProviderStateMixin {
-  bool _isCupertino =
-      false; // false = CLARO + ANDROID, true = OSCURO + CUPERTINO
+  bool _isCupertino = false;
   final _controller = TextEditingController();
   String _resultado = "";
   late AnimationController _rotationController;
@@ -37,10 +36,9 @@ class _MiPaginaState extends State<MiPagina>
   @override
   void initState() {
     super.initState();
-    _rotationController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat();
+    _rotationController =
+        AnimationController(vsync: this, duration: const Duration(seconds: 8))
+          ..repeat();
   }
 
   @override
@@ -50,55 +48,85 @@ class _MiPaginaState extends State<MiPagina>
     super.dispose();
   }
 
+  void _mostrarAlerta({required String titulo, required String mensaje}) {
+    if (_isCupertino) {
+      showCupertinoDialog(
+        context: context,
+        builder: (ctx) => CupertinoAlertDialog(
+          title: Text(titulo),
+          content: Padding(
+              padding: const EdgeInsets.only(top: 8), child: Text(mensaje)),
+          actions: [
+            CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text("OK"))
+          ],
+        ),
+      );
+    } else {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(titulo),
+          content: Text(mensaje),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text("OK"))
+          ],
+        ),
+      );
+    }
+  }
+
   void _onPrueba() {
     final texto = _controller.text.trim();
     if (texto.isEmpty) {
       setState(() => _resultado = "Escribe algo primero");
+      _mostrarAlerta(
+          titulo: _isCupertino ? "Campo vacío" : "¡Oye! Campo vacío",
+          mensaje: "Tienes que escribir algo antes de darle a Prueba.");
       return;
     }
     final soloLetras = RegExp(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ ]+$').hasMatch(texto);
     if (!soloLetras) {
       setState(() => _resultado = "Error: Solo letras - escribiste: $texto");
+      _mostrarAlerta(
+          titulo: "Error",
+          mensaje: "Solo se permiten letras. Escribiste: $texto");
       return;
     }
-    setState(() {
-      _resultado = "Texto válido: $texto";
-    });
+    setState(() => _resultado = "Texto válido: $texto");
+    _mostrarAlerta(
+        titulo: _isCupertino ? "¡Listo!" : "Texto con éxito",
+        mensaje: "Se guardó correctamente: $texto");
   }
 
   @override
   Widget build(BuildContext context) {
-    // 1 y 2. Un solo Switch hace: CLARO->OSCURO y ANDROID->CUPERTINO
     if (_isCupertino) {
-      // MODO OSCURO + CUPERTINO
       return CupertinoTheme(
         data: const CupertinoThemeData(
-          brightness: Brightness.dark,
-          primaryColor: CupertinoColors.systemBlue,
-        ),
+            brightness: Brightness.dark,
+            primaryColor: CupertinoColors.systemBlue),
         child: CupertinoPageScaffold(
           backgroundColor: CupertinoColors.black,
           navigationBar: CupertinoNavigationBar(
             middle: const Text("composcan_clean"),
             backgroundColor:
                 CupertinoColors.systemGrey6.darkHighContrastElevatedColor,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text("Oscuro", style: TextStyle(fontSize: 12)),
-                const SizedBox(width: 6),
-                CupertinoSwitch(
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Text("Oscuro", style: TextStyle(fontSize: 12)),
+              const SizedBox(width: 6),
+              CupertinoSwitch(
                   value: _isCupertino,
-                  onChanged: (v) => setState(() => _isCupertino = v),
-                ),
-              ],
-            ),
+                  onChanged: (v) => setState(() => _isCupertino = v)),
+            ]),
           ),
           child: _contenido(isCupertino: true),
         ),
       );
     } else {
-      // MODO CLARO + ANDROID (MATERIAL)
       return Theme(
         data: ThemeData.light(useMaterial3: true),
         child: Scaffold(
@@ -108,9 +136,8 @@ class _MiPaginaState extends State<MiPagina>
             actions: [
               const Center(child: Text("Claro")),
               Switch(
-                value: _isCupertino,
-                onChanged: (v) => setState(() => _isCupertino = v),
-              ),
+                  value: _isCupertino,
+                  onChanged: (v) => setState(() => _isCupertino = v)),
               const SizedBox(width: 12),
             ],
           ),
@@ -123,21 +150,17 @@ class _MiPaginaState extends State<MiPagina>
   Widget _contenido({required bool isCupertino}) {
     return Stack(
       children: [
-        // TEXTO DE FONDO GIRATORIO - no se corta al cambiar de tema
         Center(
           child: RotationTransition(
             turns: _rotationController,
             child: Opacity(
               opacity: 0.07,
-              child: Text(
-                "COMPOSCAN",
-                style: TextStyle(
-                  fontSize: 80,
-                  fontWeight: FontWeight.w900,
-                  color: isCupertino ? Colors.white : Colors.blue,
-                  letterSpacing: 5,
-                ),
-              ),
+              child: Text("COMPOSCAN",
+                  style: TextStyle(
+                      fontSize: 80,
+                      fontWeight: FontWeight.w900,
+                      color: isCupertino ? Colors.white : Colors.blue,
+                      letterSpacing: 5)),
             ),
           ),
         ),
@@ -147,48 +170,37 @@ class _MiPaginaState extends State<MiPagina>
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      const GifAnimado(path: 'asset/images/freddy.gif'),
-                      Container(
-                        color: Colors.black54,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        child: const Text(
-                          "Texto enfrente del GIF",
+                  Stack(alignment: Alignment.center, children: [
+                    const GifAnimado(path: 'asset/images/freddy.gif'),
+                    Container(
+                      color: Colors.black54,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      child: const Text("Texto enfrente del GIF",
                           style: TextStyle(
                               color: Colors.white,
                               fontSize: 18,
-                              fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
+                              fontWeight: FontWeight.bold)),
+                    ),
+                  ]),
                   const SizedBox(height: 20),
-
-                  // TextField adaptativo
                   isCupertino
                       ? CupertinoTextField(
                           controller: _controller,
                           placeholder: "Solo letras",
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: CupertinoColors.systemGrey6.darkColor,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
+                              color: CupertinoColors.systemGrey6.darkColor,
+                              borderRadius: BorderRadius.circular(8)),
                         )
                       : TextField(
                           controller: _controller,
                           decoration: const InputDecoration(
-                            labelText: "Solo letras",
-                            hintText: "Escribe algo",
-                            border: OutlineInputBorder(),
-                          ),
+                              labelText: "Solo letras",
+                              hintText: "Escribe algo",
+                              border: OutlineInputBorder()),
                         ),
-
                   const SizedBox(height: 10),
-
                   SizedBox(
                     width: double.infinity,
                     child: isCupertino
@@ -197,21 +209,17 @@ class _MiPaginaState extends State<MiPagina>
                         : ElevatedButton(
                             onPressed: _onPrueba, child: const Text("Prueba")),
                   ),
-
                   const SizedBox(height: 20),
-
-                  // BOTON FREDDY - ahora abre pagina con letra
                   SizedBox(
                     width: double.infinity,
                     child: isCupertino
                         ? CupertinoButton(
                             color: CupertinoColors.systemPurple,
                             onPressed: () => Navigator.push(
-                              context,
-                              CupertinoPageRoute(
-                                  builder: (_) =>
-                                      FnafPage(isCupertino: isCupertino)),
-                            ),
+                                context,
+                                CupertinoPageRoute(
+                                    builder: (_) =>
+                                        FnafPage(isCupertino: isCupertino))),
                             child: const Text("Ir a 5 noches con alfredo"),
                           )
                         : ElevatedButton(
@@ -219,46 +227,40 @@ class _MiPaginaState extends State<MiPagina>
                                 backgroundColor: Colors.deepPurple,
                                 foregroundColor: Colors.white),
                             onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) =>
-                                      FnafPage(isCupertino: isCupertino)),
-                            ),
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) =>
+                                        FnafPage(isCupertino: isCupertino))),
                             child: const Text("Ir a 5 noches con alfredo"),
                           ),
                   ),
-
                   const SizedBox(height: 30),
-
-                  // 4. TEXTO ABAJO DEL TODO - siempre al final
                   if (_resultado.isNotEmpty)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: _resultado.startsWith("Error")
+                        color: _resultado.startsWith("Error") ||
+                                _resultado.startsWith("Escribe")
                             ? Colors.red.shade100
                             : Colors.green.shade100,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                            color: _resultado.startsWith("Error")
+                            color: _resultado.startsWith("Error") ||
+                                    _resultado.startsWith("Escribe")
                                 ? Colors.red
                                 : Colors.green),
                       ),
-                      child: Text(
-                        _resultado,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: _resultado.startsWith("Error")
-                              ? Colors.red.shade800
-                              : Colors.green.shade800,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
+                      child: Text(_resultado,
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: _resultado.startsWith("Error") ||
+                                      _resultado.startsWith("Escribe")
+                                  ? Colors.red.shade800
+                                  : Colors.green.shade800),
+                          textAlign: TextAlign.center),
                     ),
-
-                  // Espacio extra para que quede bien abajo
                   const SizedBox(height: 80),
                 ],
               ),
@@ -274,14 +276,10 @@ class FnafPage extends StatelessWidget {
   final bool isCupertino;
   const FnafPage({super.key, required this.isCupertino});
 
-  // Solo fragmento por derechos de autor - aqui pegas el resto si quieres
+  // Solo coro corto permitido
   static const String letraPreview = '''
 It's been so long,
 Since I last have seen my son
-Lost to this monster
-To the man behind the slaughter...
-
-[Letra completa omitida por derechos - pega aquí el resto que quieras mostrar]
 ''';
 
   Widget _buildContenido(BuildContext context) {
@@ -296,8 +294,6 @@ To the man behind the slaughter...
             const SizedBox(height: 20),
             Image.asset('asset/images/papu.png', height: 120),
             const SizedBox(height: 25),
-
-            // Contenedor de la letra
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
@@ -330,17 +326,15 @@ To the man behind the slaughter...
                     ],
                   ),
                   const Divider(height: 20),
-                  const Text(
-                    letraPreview,
-                    style: TextStyle(
-                        fontSize: 14, height: 1.5, fontStyle: FontStyle.italic),
-                  ),
+                  const Text(letraPreview,
+                      style: TextStyle(
+                          fontSize: 14,
+                          height: 1.5,
+                          fontStyle: FontStyle.italic)),
                 ],
               ),
             ),
-
             const SizedBox(height: 25),
-
             isCupertino
                 ? CupertinoButton.filled(
                     onPressed: () => Navigator.pop(context),
@@ -348,7 +342,6 @@ To the man behind the slaughter...
                 : ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text("Regresar")),
-
             const SizedBox(height: 20),
           ],
         ),
@@ -364,8 +357,7 @@ To the man behind the slaughter...
         child: CupertinoPageScaffold(
           backgroundColor: CupertinoColors.black,
           navigationBar: const CupertinoNavigationBar(
-            middle: Text("5 noches con alfredo"),
-          ),
+              middle: Text("5 noches con alfredo")),
           child: _buildContenido(context),
         ),
       );
@@ -389,7 +381,6 @@ class _GifAnimadoState extends State<GifAnimado> {
   ui.Codec? _codec;
   ui.Image? _currentImage;
   bool _running = true;
-
   @override
   void initState() {
     super.initState();
