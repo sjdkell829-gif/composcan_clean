@@ -3,37 +3,37 @@
     {
       "id": "fuente",
       "name": "Fuente de poder",
-      "icon": "🔌",
+      "icon": "",
       "count": 6
     },
     {
       "id": "mother",
       "name": "Motherboard",
-      "icon": "🖥️",
+      "icon": "",
       "count": 7
     },
     {
       "id": "proyectos",
       "name": "Proyectos",
-      "icon": "💡",
+      "icon": "",
       "count": 5
     },
     {
       "id": "consola",
       "name": "Consola / Videojuegos",
-      "icon": "🎮",
+      "icon": "",
       "count": 3
     },
     {
       "id": "audio",
       "name": "Audio / Amplificador",
-      "icon": "🔊",
+      "icon": "",
       "count": 3
     },
     {
       "id": "tv",
       "name": "TV / Monitor",
-      "icon": "📺",
+      "icon": "",
       "count": 3
     }
   ],
@@ -445,64 +445,64 @@
       "risk": "No puentear patas"
     },
     "transistor": {
-      "tool": "Estación 60W",
-      "tip": "Punta fina",
-      "flux": "AMTECH 559",
-      "time_sec": 10,
-      "airflow": "Baja",
-      "wick": "Malla 2mm",
-      "precaution": "Revisa E-B-C",
-      "risk": "Si lo pones al revés no jala"
-    },
-    "diodo": {
-      "tool": "Estación 60W",
-      "tip": "Punta fina",
-      "flux": "AMTECH 559",
-      "time_sec": 10,
-      "airflow": "Baja",
-      "wick": "Malla 2mm",
-      "precaution": "Revisa ánodo-cátodo",
-      "risk": "Si lo pones al revés no rectifica"
-    },
-    "regulador": {
-      "tool": "Estación 60W",
+      "tool": "Estación 60W + 858D",
       "tip": "Punta C4 4mm",
       "flux": "AMTECH 559",
-      "time_sec": 12,
+      "time_sec": 15,
       "airflow": "Media",
       "wick": "Malla 2mm",
-      "precaution": "Disipador si lleva",
-      "risk": "Se calienta si no tiene disipador"
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
+    },
+    "diodo": {
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta C4 4mm",
+      "flux": "AMTECH 559",
+      "time_sec": 15,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
+    },
+    "regulador": {
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta C4 4mm",
+      "flux": "AMTECH 559",
+      "time_sec": 15,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
     },
     "micro": {
-      "tool": "Estación 60W",
-      "tip": "Punta fina",
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta C4 4mm",
       "flux": "AMTECH 559",
-      "time_sec": 10,
-      "airflow": "Baja",
+      "time_sec": 15,
+      "airflow": "Media",
       "wick": "Malla 2mm",
-      "precaution": "Pulsera antiestática",
-      "risk": "Estática puede matar el micro"
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
     },
     "audio_ic": {
-      "tool": "Estación 60W",
-      "tip": "Punta fina",
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta C4 4mm",
       "flux": "AMTECH 559",
-      "time_sec": 12,
-      "airflow": "Baja",
+      "time_sec": 15,
+      "airflow": "Media",
       "wick": "Malla 2mm",
-      "precaution": "Revisa disipador",
-      "risk": "Se escucha distorsión si queda mal soldado"
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
     },
     "tcon": {
       "tool": "Estación 60W + 858D",
-      "tip": "Punta fina",
+      "tip": "Punta C4 4mm",
       "flux": "AMTECH 559",
-      "time_sec": 12,
+      "time_sec": 15,
       "airflow": "Media",
       "wick": "Malla 2mm",
-      "precaution": "Cuidado con el flex",
-      "risk": "Flex roto = pantalla sin imagen"
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
     }
   }
 }

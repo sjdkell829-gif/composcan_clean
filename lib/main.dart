@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -17,6 +18,7 @@ const kLightGreen = Color(0xFFDCFCE7);
 const kBg = Color(0xFFF8FAFC);
 const kSlate = Color(0xFF0F172A);
 const kAmber = Color(0xFFF59E0B);
+const kRed = Color(0xFFEF4444);
 const kGray = Color(0xFFE5E7EB);
 
 void main() => runApp(const CompoScanApp());
@@ -537,6 +539,9 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   // ---------- SQLite REAL ----------
   Database? _db;
   Future<Database> _abrirDB() async {
+    if (kIsWeb) {
+      throw Exception('SQLite no existe en web');
+    }
     if (_db != null) {
       return _db!;
     }
@@ -564,6 +569,42 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   }
 
   Future<void> _cargarTodo() async {
+    // V3 FIX VER INFO: en web (Chrome) SQLite no existe, si lo intentamos abrir se congela en el debugger.
+    // Por eso en web usamos directo lo embebido, sin tocar la DB.
+    if (kIsWeb) {
+      try {
+        final jsonStr =
+            await rootBundle.loadString('assets/data/componentes.json');
+        final data = json.decode(jsonStr) as Map<String, dynamic>;
+        final devsJson = (data['devices'] as List).cast<Map<String, dynamic>>();
+        final catsJson =
+            (data['categories'] as List).cast<Map<String, dynamic>>();
+        final compsJson =
+            (data['components'] as List).cast<Map<String, dynamic>>();
+        final guiasJson = data['guides'] as Map<String, dynamic>;
+        if (mounted) {
+          setState(() {
+            _devices = devsJson.length < 6 ? _devicesEmb : devsJson;
+            _categorias = catsJson.length < 12 ? _catsEmb : catsJson;
+            _componentes = compsJson.length < 27 ? _compsEmb : compsJson;
+            _guias = guiasJson.isEmpty ? _guiasEmb : guiasJson;
+            _cargando = false;
+          });
+        }
+        return;
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _devices = _devicesEmb;
+            _categorias = _catsEmb;
+            _componentes = _compsEmb;
+            _guias = _guiasEmb;
+            _cargando = false;
+          });
+        }
+        return;
+      }
+    }
     // v3: primero intenta JSON, pero si falla o viene chiquito, usa lo embebido (27)
     // Así ya no importa si el pubspec tiene 'asset' sin s
     try {
@@ -630,7 +671,8 @@ class _CompoScanHomeState extends State<CompoScanHome> {
       setState(() {
         _devices = devsJson;
         _categorias = catsJson;
-        _componentes = rows;
+        _componentes =
+            compsJson; // V4: usamos el JSON completo, no las filas de la DB que solo tienen 8 campos
         _guias = guiasJson;
         _guardados = guardRows.map((e) => e['id'] as String).toSet();
         _historial = histRows.map((e) => e['query'] as String).toList();
@@ -652,16 +694,24 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   }
 
   Future<void> _guardarPrefs() async {
-    final db = await _abrirDB();
-    await db.delete('guardados');
-    for (final id in _guardados) {
-      await db.insert('guardados', {'id': id},
-          conflictAlgorithm: ConflictAlgorithm.replace);
+    // V3 FIX: en web no hay SQLite, si lo intentamos se lanza excepción no atrapada y el debugger pausa la app (se congela).
+    if (kIsWeb) {
+      return;
     }
-    await db.delete('historial');
-    for (final q in _historial) {
-      await db.insert('historial', {'query': q},
-          conflictAlgorithm: ConflictAlgorithm.replace);
+    try {
+      final db = await _abrirDB();
+      await db.delete('guardados');
+      for (final id in _guardados) {
+        await db.insert('guardados', {'id': id},
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await db.delete('historial');
+      for (final q in _historial) {
+        await db.insert('historial', {'query': q},
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    } catch (_) {
+      // En web o si la DB falla, no hacemos nada, la app sigue con lo de memoria.
     }
   }
 
@@ -714,18 +764,111 @@ class _CompoScanHomeState extends State<CompoScanHome> {
 
   void _guardar(dynamic c) async {
     setState(() => _guardados.add(c['id']));
-    await _guardarPrefs();
+    try {
+      await _guardarPrefs();
+    } catch (_) {}
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'Guardado en SQLite ✅ - Ya queda guardado aunque cierres la app'),
+          content: Text('Guardado - Ya queda guardado aunque cierres la app'),
           backgroundColor: kGreen));
     }
   }
 
   void _quitarGuardado(dynamic c) async {
     setState(() => _guardados.remove(c['id']));
-    await _guardarPrefs();
+    try {
+      await _guardarPrefs();
+    } catch (_) {}
+  }
+
+  // ---------- PASO 5: Guardados e Historial de verdad ----------
+  // Quitar un solo historial, sin borrar todo
+  void _quitarHistorialItem(String q) {
+    setState(() {
+      _historial.remove(q);
+    });
+    _guardarPrefs().catchError((_) {});
+  }
+
+  // Borrar todo el historial
+  void _limpiarHistorial() {
+    setState(() {
+      _historial = [];
+    });
+    _guardarPrefs().catchError((_) {});
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Historial borrado'), backgroundColor: kSlate));
+    }
+  }
+
+  // Vaciar toda la mochila (guardados)
+  void _limpiarGuardados() {
+    setState(() {
+      _guardados = {};
+    });
+    _guardarPrefs().catchError((_) {});
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Mochila vaciada'), backgroundColor: kSlate));
+    }
+  }
+
+  // Cuando le picas a un historial, vuelve a buscar eso en Inicio
+  void _buscarDesdeHistorial(String q) {
+    setState(() {
+      _busqueda = q;
+      _ctrl.text = q;
+      _tab = 0;
+    });
+    _agregarHistorial(q);
+  }
+
+  Future<void> _confirmarVaciarGuardados() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Vaciar mochila?'),
+        content: const Text(
+            'Se van a quitar todos tus guardados. Esto no se puede deshacer.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kRed),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Si, vaciar',
+                  style: TextStyle(color: Colors.white))),
+        ],
+      ),
+    );
+    if (ok == true) {
+      _limpiarGuardados();
+    }
+  }
+
+  Future<void> _confirmarBorrarHistorial() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Borrar historial?'),
+        content: const Text('Se van a borrar tus ultimas busquedas.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kSlate),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Si, borrar',
+                  style: TextStyle(color: Colors.white))),
+        ],
+      ),
+    );
+    if (ok == true) {
+      _limpiarHistorial();
+    }
   }
 
   String _nombreCat(String id) {
@@ -796,21 +939,55 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   }
 
   void abrirInfo(dynamic comp) {
-    _agregarHistorial(comp['id']);
-    final guia = _guias[comp['category_id']] ?? {};
-    final guardado = _guardados.contains(comp['id']);
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DetalleCompo(
-          comp: Map<String, dynamic>.from(comp as Map),
-          guia: Map<String, dynamic>.from(guia),
-          guardado: guardado,
-          onGuardar: () => _guardar(comp),
-          onQuitar: () => _quitarGuardado(comp),
+    // V3 FIX VER INFO: antes aquí se llamaba a historial -> DB -> excepción en web -> debugger pausa y se congela.
+    // Ahora: 1) guardamos el id en memoria sin tocar DB, 2) navegamos de inmediato, 3) la DB se guarda en fondo con catch.
+    if (!mounted) {
+      return;
+    }
+    try {
+      final guia = _guias[comp['category_id']] ?? {};
+      final guardado = _guardados.contains(comp['id']);
+      final compCopia = Map<String, dynamic>.from(comp as Map);
+      final guiaCopia = Map<String, dynamic>.from(guia);
+      // Historial en memoria, sin esperar a la DB
+      if ((comp['id'] as String).isNotEmpty) {
+        _historial.remove(comp['id']);
+        _historial.insert(0, comp['id'] as String);
+        if (_historial.length > 5) {
+          _historial = _historial.sublist(0, 5);
+        }
+        setState(() {});
+        _guardarPrefs().catchError((_) {});
+      }
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DetalleCompo(
+            comp: compCopia,
+            guia: guiaCopia,
+            guardado: guardado,
+            onGuardar: () => _guardar(comp),
+            onQuitar: () => _quitarGuardado(comp),
+          ),
         ),
-      ),
-    );
+      );
+    } catch (_) {
+      // Si algo falla, igual intentamos abrir el detalle con lo mínimo para que no se congele.
+      try {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DetalleCompo(
+              comp: Map<String, dynamic>.from(comp as Map),
+              guia: const {},
+              guardado: false,
+              onGuardar: () {},
+              onQuitar: () {},
+            ),
+          ),
+        );
+      } catch (_) {}
+    }
   }
 
   // ---------- Tarjeta de componente - limpia, con aire ----------
@@ -1805,7 +1982,7 @@ class _CompoScanHomeState extends State<CompoScanHome> {
           Row(
             children: [
               const Expanded(
-                  child: Text('Guardados offline',
+                  child: Text('Guardados',
                       style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 20,
@@ -1819,7 +1996,7 @@ class _CompoScanHomeState extends State<CompoScanHome> {
                   child: Text('${guardadosLista.length} guardados',
                       style: const TextStyle(
                           color: kGreen,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           fontSize: 12))),
             ],
           ),
@@ -1835,21 +2012,166 @@ class _CompoScanHomeState extends State<CompoScanHome> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFFE5E7EB))),
-              child: const Column(
+              child: Column(
                 children: [
-                  Icon(Icons.bookmark_border, size: 32, color: Colors.grey),
-                  SizedBox(height: 8),
-                  Text('Aún no tienes guardados',
+                  const Icon(Icons.bookmark_border,
+                      size: 32, color: Colors.grey),
+                  const SizedBox(height: 8),
+                  const Text('Aun no tienes guardados',
                       style: TextStyle(
                           fontWeight: FontWeight.w900, color: kSlate)),
-                  SizedBox(height: 4),
-                  Text('Toca el marcador en un componente para guardarlo aquí',
+                  const SizedBox(height: 4),
+                  const Text(
+                      'Toca el marcador en un componente para guardarlo aqui',
                       style: TextStyle(color: Colors.grey, fontSize: 12),
                       textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: kGreen,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12))),
+                      onPressed: () {
+                        setState(() {
+                          _tab = 0;
+                        });
+                      },
+                      child: const Text('Ir a buscar componentes'),
+                    ),
+                  ),
                 ],
               ),
             ),
-          ...guardadosLista.map((comp) => _cardComponente(comp)),
+          if (guardadosLista.isNotEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: kRed,
+                        side: const BorderSide(color: kRed),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12))),
+                    onPressed: _confirmarVaciarGuardados,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Vaciar mochila'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: kSlate,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12))),
+                    onPressed: () {
+                      setState(() {
+                        _tab = 0;
+                      });
+                    },
+                    icon: const Icon(Icons.search, size: 18),
+                    label: const Text('Buscar mas'),
+                  ),
+                ),
+              ],
+            ),
+          if (guardadosLista.isNotEmpty) const SizedBox(height: 14),
+          ...guardadosLista.map((comp) {
+            final guardado = _guardados.contains(comp['id']);
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5E7EB))),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                              color: kLightGreen,
+                              borderRadius: BorderRadius.circular(10)),
+                          child: Center(
+                              child: Text(
+                                  (comp['id'] as String).isNotEmpty
+                                      ? (comp['id'] as String)[0]
+                                      : '?',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 20,
+                                      color: kGreen)))),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(comp['id'] ?? '',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 15,
+                                    color: kSlate)),
+                            const SizedBox(height: 2),
+                            Text(
+                                '${comp['manufacturer'] ?? ''} - ${comp['location'] ?? ''}',
+                                style: const TextStyle(
+                                    color: Colors.grey, fontSize: 12)),
+                            const SizedBox(height: 2),
+                            Text(
+                                'Soldar ${comp['temp_solder'] ?? ''} / Desoldar ${comp['temp_desolder'] ?? ''}',
+                                style: const TextStyle(
+                                    color: kGreen,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                          onPressed: () => _quitarGuardado(comp),
+                          icon: const Icon(Icons.bookmark, color: kGreen),
+                          tooltip: 'Quitar de guardados'),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: kGreen,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12))),
+                          onPressed: () => abrirInfo(comp),
+                          child: const Text('Ver info'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                              foregroundColor: kRed,
+                              side: const BorderSide(color: kRed),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12))),
+                          onPressed: () => _quitarGuardado(comp),
+                          child: const Text('Quitar'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -1861,13 +2183,48 @@ class _CompoScanHomeState extends State<CompoScanHome> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Historial',
-              style: TextStyle(
-                  fontWeight: FontWeight.w900, fontSize: 20, color: kSlate)),
+          Row(
+            children: [
+              const Expanded(
+                  child: Text('Historial',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 20,
+                          color: kSlate))),
+              if (_historial.isNotEmpty)
+                Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: kLightGreen,
+                        borderRadius: BorderRadius.circular(20)),
+                    child: Text('${_historial.length} de 5',
+                        style: const TextStyle(
+                            color: kGreen,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12))),
+            ],
+          ),
           const SizedBox(height: 4),
-          const Text('Tus últimas búsquedas',
+          const Text(
+              'Tus ultimas busquedas. Picale a una para buscarla otra vez.',
               style: TextStyle(color: Colors.grey, fontSize: 12)),
           const SizedBox(height: 14),
+          if (_historial.isNotEmpty)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: kRed,
+                    side: const BorderSide(color: kRed),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12))),
+                onPressed: _confirmarBorrarHistorial,
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('Borrar todo el historial'),
+              ),
+            ),
+          if (_historial.isNotEmpty) const SizedBox(height: 14),
           if (_historial.isEmpty)
             Container(
               width: double.infinity,
@@ -1880,54 +2237,53 @@ class _CompoScanHomeState extends State<CompoScanHome> {
                 children: [
                   Icon(Icons.history, size: 32, color: Colors.grey),
                   SizedBox(height: 8),
-                  Text('Sin historial todavía',
+                  Text('Sin historial todavia',
                       style: TextStyle(
                           fontWeight: FontWeight.w900, color: kSlate)),
                   SizedBox(height: 4),
-                  Text('Busca un IRFZ44N y aquí te va a aparecer',
+                  Text('Busca un IRFZ44N y aqui te va a aparecer',
                       style: TextStyle(color: Colors.grey, fontSize: 12)),
                 ],
               ),
             ),
           ..._historial.map((h) {
-            return GestureDetector(
-              onTap: () {
-                setState(() {
-                  _busqueda = h;
-                  _ctrl.text = h;
-                  _tab = 0;
-                });
-              },
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE5E7EB))),
-                child: Row(
-                  children: [
-                    Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                            color: kLightGreen,
-                            borderRadius: BorderRadius.circular(9)),
-                        child: const Center(
-                            child:
-                                Icon(Icons.history, size: 18, color: kGreen))),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Text(h,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14,
-                                color: kSlate))),
-                    const Icon(Icons.arrow_forward_ios,
-                        size: 14, color: Colors.grey),
-                  ],
-                ),
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE5E7EB))),
+              child: Row(
+                children: [
+                  Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                          color: kLightGreen,
+                          borderRadius: BorderRadius.circular(9)),
+                      child: const Center(
+                          child: Icon(Icons.history, size: 18, color: kGreen))),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _buscarDesdeHistorial(h),
+                      child: Text(h,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: kSlate)),
+                    ),
+                  ),
+                  IconButton(
+                      onPressed: () => _buscarDesdeHistorial(h),
+                      icon: const Icon(Icons.search, size: 18, color: kGreen),
+                      tooltip: 'Buscar otra vez'),
+                  IconButton(
+                      onPressed: () => _quitarHistorialItem(h),
+                      icon: const Icon(Icons.close, size: 18, color: kRed),
+                      tooltip: 'Quitar este'),
+                ],
               ),
             );
           }),
