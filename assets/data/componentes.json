@@ -1,0 +1,508 @@
+{
+  "devices": [
+    {
+      "id": "fuente",
+      "name": "Fuente de poder",
+      "icon": "🔌",
+      "count": 6
+    },
+    {
+      "id": "mother",
+      "name": "Motherboard",
+      "icon": "🖥️",
+      "count": 7
+    },
+    {
+      "id": "proyectos",
+      "name": "Proyectos",
+      "icon": "💡",
+      "count": 5
+    },
+    {
+      "id": "consola",
+      "name": "Consola / Videojuegos",
+      "icon": "🎮",
+      "count": 3
+    },
+    {
+      "id": "audio",
+      "name": "Audio / Amplificador",
+      "icon": "🔊",
+      "count": 3
+    },
+    {
+      "id": "tv",
+      "name": "TV / Monitor",
+      "icon": "📺",
+      "count": 3
+    }
+  ],
+  "categories": [
+    {
+      "id": "mosfet",
+      "name": "MOSFET",
+      "example": "IRFZ44N",
+      "device_id": "fuente"
+    },
+    {
+      "id": "bga",
+      "name": "BGA",
+      "example": "BGA48",
+      "device_id": "mother"
+    },
+    {
+      "id": "eeprom",
+      "name": "EEPROM / BIOS",
+      "example": "BIOS 24C02",
+      "device_id": "mother"
+    },
+    {
+      "id": "timer",
+      "name": "Timer",
+      "example": "NE555",
+      "device_id": "proyectos"
+    },
+    {
+      "id": "opamp",
+      "name": "OpAmp",
+      "example": "LM358",
+      "device_id": "proyectos"
+    },
+    {
+      "id": "ic",
+      "name": "IC",
+      "example": "SOIC8",
+      "device_id": "mother"
+    },
+    {
+      "id": "transistor",
+      "name": "Transistor",
+      "example": "2N2222",
+      "device_id": "proyectos"
+    },
+    {
+      "id": "diodo",
+      "name": "Diodo",
+      "example": "1N4007",
+      "device_id": "fuente"
+    },
+    {
+      "id": "regulador",
+      "name": "Regulador",
+      "example": "7805",
+      "device_id": "fuente"
+    },
+    {
+      "id": "micro",
+      "name": "Microcontrolador",
+      "example": "ATMEGA328",
+      "device_id": "proyectos"
+    },
+    {
+      "id": "audio_ic",
+      "name": "Audio IC",
+      "example": "LM386",
+      "device_id": "audio"
+    },
+    {
+      "id": "tcon",
+      "name": "T-CON / TV",
+      "example": "T-CON 40",
+      "device_id": "tv"
+    }
+  ],
+  "components": [
+    {
+      "id": "IRFZ44N",
+      "manufacturer": "Infineon",
+      "location": "Fuente, cerca del transformador",
+      "pinout": "G-D-S",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "fuente",
+      "category_id": "mosfet"
+    },
+    {
+      "id": "IRF540N",
+      "manufacturer": "Vishay",
+      "location": "Fuente, lado motor",
+      "pinout": "G-D-S",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "fuente",
+      "category_id": "mosfet"
+    },
+    {
+      "id": "IRF3205",
+      "manufacturer": "Infineon",
+      "location": "Fuente, inversor",
+      "pinout": "G-D-S",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "fuente",
+      "category_id": "mosfet"
+    },
+    {
+      "id": "MOSFET M",
+      "manufacturer": "Genérico",
+      "location": "Fuente de poder",
+      "pinout": "G-D-S",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "fuente",
+      "category_id": "mosfet"
+    },
+    {
+      "id": "1N4007",
+      "manufacturer": "Genérico",
+      "location": "Fuente, puente rectificador",
+      "pinout": "A-K",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "fuente",
+      "category_id": "diodo"
+    },
+    {
+      "id": "7805",
+      "manufacturer": "TI",
+      "location": "Fuente, regulador 5V",
+      "pinout": "IN-GND-OUT",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "fuente",
+      "category_id": "regulador"
+    },
+    {
+      "id": "BGA48",
+      "manufacturer": "Genérico",
+      "location": "Motherboard, cerca de GPU",
+      "pinout": "Bola 48 pines",
+      "temp_solder": "350",
+      "temp_desolder": "380",
+      "device_id": "mother",
+      "category_id": "bga"
+    },
+    {
+      "id": "BGA256",
+      "manufacturer": "Genérico",
+      "location": "Motherboard, procesador",
+      "pinout": "Bola 256 pines",
+      "temp_solder": "350",
+      "temp_desolder": "380",
+      "device_id": "mother",
+      "category_id": "bga"
+    },
+    {
+      "id": "BIOS 24C02",
+      "manufacturer": "Microchip",
+      "location": "Motherboard, cerca de BIOS",
+      "pinout": "SOIC-8",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "mother",
+      "category_id": "eeprom"
+    },
+    {
+      "id": "25Q64",
+      "manufacturer": "Winbond",
+      "location": "Motherboard, BIOS SPI",
+      "pinout": "SOIC-8",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "mother",
+      "category_id": "eeprom"
+    },
+    {
+      "id": "SOIC8",
+      "manufacturer": "Genérico",
+      "location": "Motherboard, audio / fuente",
+      "pinout": "SOIC-8",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "mother",
+      "category_id": "ic"
+    },
+    {
+      "id": "AMS1117",
+      "manufacturer": "AMS",
+      "location": "Motherboard, regulador 3.3V",
+      "pinout": "IN-GND-OUT",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "mother",
+      "category_id": "regulador"
+    },
+    {
+      "id": "ATMEGA328",
+      "manufacturer": "Atmel",
+      "location": "Proyectos, Arduino",
+      "pinout": "DIP-28",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "proyectos",
+      "category_id": "micro"
+    },
+    {
+      "id": "NE555",
+      "manufacturer": "TI",
+      "location": "Proyectos, timer",
+      "pinout": "DIP-8",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "proyectos",
+      "category_id": "timer"
+    },
+    {
+      "id": "LM358",
+      "manufacturer": "TI",
+      "location": "Proyectos, amplificador",
+      "pinout": "DIP-8",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "proyectos",
+      "category_id": "opamp"
+    },
+    {
+      "id": "2N2222",
+      "manufacturer": "ON",
+      "location": "Proyectos, switch",
+      "pinout": "E-B-C",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "proyectos",
+      "category_id": "transistor"
+    },
+    {
+      "id": "BC547",
+      "manufacturer": "ON",
+      "location": "Proyectos, amplificador",
+      "pinout": "C-B-E",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "proyectos",
+      "category_id": "transistor"
+    },
+    {
+      "id": "1N4148",
+      "manufacturer": "Genérico",
+      "location": "Proyectos, diodo señal",
+      "pinout": "A-K",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "proyectos",
+      "category_id": "diodo"
+    },
+    {
+      "id": "LM386",
+      "manufacturer": "TI",
+      "location": "Audio, amplificador pequeño",
+      "pinout": "DIP-8",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "audio",
+      "category_id": "audio_ic"
+    },
+    {
+      "id": "TDA2030",
+      "manufacturer": "ST",
+      "location": "Audio, amplificador potencia",
+      "pinout": "TO-220",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "audio",
+      "category_id": "audio_ic"
+    },
+    {
+      "id": "PAM8403",
+      "manufacturer": "PAM",
+      "location": "Audio, amplificador clase D",
+      "pinout": "SOP-16",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "audio",
+      "category_id": "audio_ic"
+    },
+    {
+      "id": "T-CON 40",
+      "manufacturer": "Genérico",
+      "location": "TV, tarjeta T-CON",
+      "pinout": "Flex 40 pines",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "tv",
+      "category_id": "tcon"
+    },
+    {
+      "id": "MOSFET TV",
+      "manufacturer": "Genérico",
+      "location": "TV, backlight",
+      "pinout": "G-D-S",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "tv",
+      "category_id": "mosfet"
+    },
+    {
+      "id": "REG TV 1117",
+      "manufacturer": "AMS",
+      "location": "TV, regulador",
+      "pinout": "IN-GND-OUT",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "tv",
+      "category_id": "regulador"
+    },
+    {
+      "id": "BGA Consola",
+      "manufacturer": "Genérico",
+      "location": "Consola, GPU / CPU",
+      "pinout": "Bola",
+      "temp_solder": "350",
+      "temp_desolder": "380",
+      "device_id": "consola",
+      "category_id": "bga"
+    },
+    {
+      "id": "BIOS Consola",
+      "manufacturer": "Genérico",
+      "location": "Consola, BIOS",
+      "pinout": "SOIC-8",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "consola",
+      "category_id": "eeprom"
+    },
+    {
+      "id": "HDMI IC",
+      "manufacturer": "Genérico",
+      "location": "Consola, salida HDMI",
+      "pinout": "QFN",
+      "temp_solder": "300",
+      "temp_desolder": "350",
+      "device_id": "consola",
+      "category_id": "ic"
+    }
+  ],
+  "guides": {
+    "mosfet": {
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta C4 4mm",
+      "flux": "AMTECH 559",
+      "time_sec": 15,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
+    },
+    "bga": {
+      "tool": "858D + Estación",
+      "tip": "Boquilla 10mm",
+      "flux": "AMTECH 559",
+      "time_sec": 20,
+      "airflow": "Media-Alta",
+      "wick": "Malla 2mm",
+      "precaution": "Precalentar placa + Kapton",
+      "risk": "Si no precalientas, se levanta la placa"
+    },
+    "eeprom": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Pulsera antiestática",
+      "risk": "Estática puede matar el chip"
+    },
+    "timer": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Usa socket si puedes",
+      "risk": "No lo soldes directo si puedes usar socket"
+    },
+    "opamp": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Cuidado con estática",
+      "risk": "No puentear patas"
+    },
+    "ic": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa pinout",
+      "risk": "No puentear patas"
+    },
+    "transistor": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa E-B-C",
+      "risk": "Si lo pones al revés no jala"
+    },
+    "diodo": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa ánodo-cátodo",
+      "risk": "Si lo pones al revés no rectifica"
+    },
+    "regulador": {
+      "tool": "Estación 60W",
+      "tip": "Punta C4 4mm",
+      "flux": "AMTECH 559",
+      "time_sec": 12,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Disipador si lleva",
+      "risk": "Se calienta si no tiene disipador"
+    },
+    "micro": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Pulsera antiestática",
+      "risk": "Estática puede matar el micro"
+    },
+    "audio_ic": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 12,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa disipador",
+      "risk": "Se escucha distorsión si queda mal soldado"
+    },
+    "tcon": {
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 12,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Cuidado con el flex",
+      "risk": "Flex roto = pantalla sin imagen"
+    }
+  }
+}

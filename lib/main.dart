@@ -1,668 +1,1075 @@
-import 'dart:ui' as ui;
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart' as p;
 
-void main() => runApp(const MyApp());
+// ============================================================
+// COMPOSCAN - APP COMPLETA, LIMPIA
+// CompoScan oficial - Tu taller en el bolsillo
+// Solo CompoScan: buscar + categorías + dispositivos + detalle + guardados + QR + SQLite
+// QUE + COMO + CON QUE
+// ============================================================
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+const kGreen = Color(0xFF16A34A);
+const kLightGreen = Color(0xFFDCFCE7);
+const kBg = Color(0xFFF8FAFC);
+const kSlate = Color(0xFF0F172A);
+const kAmber = Color(0xFFF59E0B);
+const kGray = Color(0xFFE5E7EB);
+
+void main() => runApp(const CompoScanApp());
+
+class CompoScanApp extends StatelessWidget {
+  const CompoScanApp({super.key});
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'CompoScan',
-        theme: ThemeData(useMaterial3: true),
-        home: const MiPagina());
-  }
-}
-
-class MiPagina extends StatefulWidget {
-  const MiPagina({super.key});
-  @override
-  State<MiPagina> createState() => _MiPaginaState();
-}
-
-class _MiPaginaState extends State<MiPagina> with TickerProviderStateMixin {
-  bool _isCupertino = false;
-  final _controller = TextEditingController();
-  String _resultado = "";
-  late AnimationController _rotationController;
-  late AnimationController _pulseController;
-
-  @override
-  void initState() {
-    super.initState();
-    _rotationController =
-        AnimationController(vsync: this, duration: const Duration(seconds: 20))
-          ..repeat();
-    _pulseController =
-        AnimationController(vsync: this, duration: const Duration(seconds: 2))
-          ..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _rotationController.dispose();
-    _pulseController.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _mostrarAlerta({required String titulo, required String mensaje}) {
-    if (_isCupertino) {
-      showCupertinoDialog(
-        context: context,
-        builder: (ctx) => CupertinoAlertDialog(
-          title:
-              Text(titulo, style: const TextStyle(fontWeight: FontWeight.bold)),
-          content: Padding(
-              padding: const EdgeInsets.only(top: 8), child: Text(mensaje)),
-          actions: [
-            CupertinoDialogAction(
-                isDefaultAction: true,
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text("OK"))
-          ],
-        ),
-      );
-    } else {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(children: [
-            Icon(
-                _resultado.startsWith("Error")
-                    ? Icons.error_outline
-                    : Icons.check_circle_outline,
-                color:
-                    _resultado.startsWith("Error") ? Colors.red : Colors.green),
-            const SizedBox(width: 8),
-            Text(titulo)
-          ]),
-          content: Text(mensaje),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text("OK"))
-          ],
-        ),
-      );
-    }
-  }
-
-  void _onPrueba() {
-    final texto = _controller.text.trim();
-    if (texto.isEmpty) {
-      setState(() => _resultado = "Escribe algo primero");
-      _mostrarAlerta(
-          titulo: _isCupertino ? "Campo vacio" : "Campo vacio",
-          mensaje: "Tienes que escribir algo antes de darle a Prueba.");
-      return;
-    }
-    final soloLetras = RegExp(r'^[a-zA-Z ]+$').hasMatch(texto);
-    if (!soloLetras) {
-      setState(() => _resultado = "Error: Solo letras - escribiste: $texto");
-      _mostrarAlerta(
-          titulo: "Error de validacion",
-          mensaje: "Solo se permiten letras. Escribiste: $texto");
-      return;
-    }
-    setState(() => _resultado = "Texto valido: $texto");
-    _mostrarAlerta(
-        titulo: _isCupertino ? "Listo!" : "Texto guardado con exito!",
-        mensaje: "Se guardo correctamente: $texto");
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_isCupertino) {
-      return CupertinoTheme(
-        data: const CupertinoThemeData(
-            brightness: Brightness.dark,
-            primaryColor: CupertinoColors.systemPurple),
-        child: CupertinoPageScaffold(
-          backgroundColor: const Color(0xFF0A0A0F),
-          navigationBar: CupertinoNavigationBar(
-            middle: Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                      color: CupertinoColors.systemPurple,
-                      borderRadius: BorderRadius.circular(8)),
-                  child: const Icon(CupertinoIcons.qrcode,
-                      size: 14, color: CupertinoColors.white)),
-              const SizedBox(width: 8),
-              const Text("CompoScan",
-                  style: TextStyle(fontWeight: FontWeight.w800))
-            ]),
-            backgroundColor: const Color(0xFF1C1C22).withValues(alpha: 0.8),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(CupertinoIcons.moon_stars, size: 16),
-              const SizedBox(width: 6),
-              CupertinoSwitch(
-                  value: _isCupertino,
-                  activeTrackColor: CupertinoColors.systemPurple,
-                  onChanged: (v) => setState(() => _isCupertino = v)),
-            ]),
-          ),
-          child: _contenido(isCupertino: true),
-        ),
-      );
-    } else {
-      return Theme(
-        data: ThemeData.light(useMaterial3: true).copyWith(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple)),
-        child: Scaffold(
-          backgroundColor: const Color(0xFFF8F6FF),
-          appBar: AppBar(
-            elevation: 0,
-            backgroundColor: Colors.white,
-            title: Row(children: [
-              Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                          colors: [Colors.deepPurple, Colors.purpleAccent]),
-                      borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.qr_code_scanner,
-                      size: 18, color: Colors.white)),
-              const SizedBox(width: 10),
-              const Text("CompoScan",
-                  style: TextStyle(fontWeight: FontWeight.w800))
-            ]),
-            actions: [
-              const Icon(Icons.light_mode, size: 18),
-              const SizedBox(width: 4),
-              Switch(
-                  value: _isCupertino,
-                  activeThumbColor: Colors.deepPurple,
-                  activeTrackColor: Colors.deepPurple.withValues(alpha: 0.4),
-                  onChanged: (v) => setState(() => _isCupertino = v)),
-              const SizedBox(width: 4),
-              const Icon(Icons.dark_mode, size: 18),
-              const SizedBox(width: 12),
-            ],
-          ),
-          body: _contenido(isCupertino: false),
-        ),
-      );
-    }
-  }
-
-  Widget _contenido({required bool isCupertino}) {
-    return Stack(
-      children: [
-        Center(
-          child: RotationTransition(
-            turns: _rotationController,
-            child: Opacity(
-              opacity: 0.04,
-              child: Text("COMPOSCAN",
-                  style: TextStyle(
-                      fontSize: 90,
-                      fontWeight: FontWeight.w900,
-                      color: isCupertino ? Colors.white : Colors.deepPurple,
-                      letterSpacing: 8)),
-            ),
-          ),
-        ),
-        SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  ScaleTransition(
-                    scale: Tween(begin: 0.95, end: 1.0).animate(CurvedAnimation(
-                        parent: _pulseController, curve: Curves.easeInOut)),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
-                        gradient: LinearGradient(
-                            colors: isCupertino
-                                ? [
-                                    const Color(0xFF2A2A35),
-                                    const Color(0xFF1A1A25)
-                                  ]
-                                : [Colors.white, const Color(0xFFF0EBFF)]),
-                        boxShadow: [
-                          BoxShadow(
-                              color: (isCupertino
-                                      ? Colors.purple
-                                      : Colors.deepPurple)
-                                  .withValues(alpha: 0.15),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8))
-                        ],
-                        border: Border.all(
-                            color: (isCupertino
-                                    ? CupertinoColors.systemPurple
-                                    : Colors.deepPurple)
-                                .withValues(alpha: 0.1)),
-                      ),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                const GifAnimado(
-                                    path: 'asset/images/freddy.gif'),
-                                Positioned.fill(
-                                    child: Container(
-                                        decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                                colors: [
-                                      Colors.transparent,
-                                      Colors.black.withValues(alpha: 0.6)
-                                    ])))),
-                                Positioned(
-                                  bottom: 12,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 6),
-                                    decoration: BoxDecoration(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.7),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border:
-                                            Border.all(color: Colors.white24)),
-                                    child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.visibility,
-                                              size: 12, color: Colors.white70),
-                                          SizedBox(width: 6),
-                                          Text("Texto enfrente del GIF",
-                                              style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.bold))
-                                        ]),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.auto_awesome,
-                                    size: 14,
-                                    color: isCupertino
-                                        ? CupertinoColors.systemPurple
-                                        : Colors.deepPurple),
-                                const SizedBox(width: 6),
-                                Text("Animatronico detectado",
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: isCupertino
-                                            ? CupertinoColors.systemGrey
-                                            : Colors.deepPurple))
-                              ]),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4))
-                        ]),
-                    child: isCupertino
-                        ? CupertinoTextField(
-                            controller: _controller,
-                            placeholder: "Solo letras... prueba con tu nombre",
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 14),
-                            prefix: const Padding(
-                                padding: EdgeInsets.only(left: 12),
-                                child: Icon(CupertinoIcons.pencil,
-                                    size: 18,
-                                    color: CupertinoColors.systemGrey)),
-                            decoration: BoxDecoration(
-                                color: const Color(0xFF1E1E28),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                    color: CupertinoColors.systemGrey
-                                        .withValues(alpha: 0.2))),
-                            style: const TextStyle(color: Colors.white),
-                          )
-                        : TextField(
-                            controller: _controller,
-                            style: const TextStyle(fontWeight: FontWeight.w500),
-                            decoration: InputDecoration(
-                              labelText: "Solo letras",
-                              hintText: "Escribe tu nombre o algo...",
-                              prefixIcon: const Icon(Icons.edit_outlined),
-                              filled: true,
-                              fillColor: Colors.white,
-                              border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide.none),
-                              enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
-                                      color: Colors.deepPurple
-                                          .withValues(alpha: 0.1))),
-                              focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
-                                      color: Colors.deepPurple, width: 1.5)),
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: isCupertino
-                        ? CupertinoButton.filled(
-                            borderRadius: BorderRadius.circular(14),
-                            onPressed: _onPrueba,
-                            child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(CupertinoIcons.check_mark_circled,
-                                      size: 18),
-                                  SizedBox(width: 8),
-                                  Text("Prueba",
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold))
-                                ]),
-                          )
-                        : ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.deepPurple,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14)),
-                                shadowColor:
-                                    Colors.deepPurple.withValues(alpha: 0.4)),
-                            onPressed: _onPrueba,
-                            child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.bolt, size: 18),
-                                  SizedBox(width: 8),
-                                  Text("Prueba",
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15))
-                                ]),
-                          ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: isCupertino
-                        ? CupertinoButton(
-                            borderRadius: BorderRadius.circular(14),
-                            color: CupertinoColors.systemPurple
-                                .withValues(alpha: 0.2),
-                            onPressed: () => Navigator.push(
-                                context,
-                                CupertinoPageRoute(
-                                    builder: (_) =>
-                                        FnafPage(isCupertino: isCupertino))),
-                            child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(CupertinoIcons.moon_stars_fill,
-                                      size: 18),
-                                  SizedBox(width: 8),
-                                  Text("Ir a 5 noches con alfredo",
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold))
-                                ]),
-                          )
-                        : OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                                side: BorderSide(
-                                    color: Colors.deepPurple
-                                        .withValues(alpha: 0.3)),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14)),
-                                backgroundColor:
-                                    Colors.deepPurple.withValues(alpha: 0.05)),
-                            onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        FnafPage(isCupertino: isCupertino))),
-                            child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.nights_stay, size: 18),
-                                  SizedBox(width: 8),
-                                  Text("Ir a 5 noches con alfredo",
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.bold))
-                                ]),
-                          ),
-                  ),
-                  const SizedBox(height: 24),
-                  if (_resultado.isNotEmpty)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutBack,
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                            colors: _resultado.startsWith("Error") ||
-                                    _resultado.startsWith("Escribe")
-                                ? [Colors.red.shade50, Colors.orange.shade50]
-                                : [Colors.green.shade50, Colors.teal.shade50]),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                            color: _resultado.startsWith("Error") ||
-                                    _resultado.startsWith("Escribe")
-                                ? Colors.red.withValues(alpha: 0.3)
-                                : Colors.green.withValues(alpha: 0.3),
-                            width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                              color: (_resultado.startsWith("Error")
-                                      ? Colors.red
-                                      : Colors.green)
-                                  .withValues(alpha: 0.1),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4))
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                  color: _resultado.startsWith("Error")
-                                      ? Colors.red
-                                      : Colors.green,
-                                  shape: BoxShape.circle),
-                              child: Icon(
-                                  _resultado.startsWith("Error") ||
-                                          _resultado.startsWith("Escribe")
-                                      ? Icons.close
-                                      : Icons.check,
-                                  size: 16,
-                                  color: Colors.white)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              child: Text(_resultado,
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: _resultado.startsWith("Error") ||
-                                              _resultado.startsWith("Escribe")
-                                          ? Colors.red.shade800
-                                          : Colors.green.shade800))),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 40),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+      debugShowCheckedModeBanner: false,
+      title: 'CompoScan',
+      theme: ThemeData(
+          useMaterial3: true,
+          scaffoldBackgroundColor: kBg,
+          fontFamily: 'Inter',
+          colorScheme: ColorScheme.fromSeed(seedColor: kGreen)),
+      home: const CompoScanHome(),
     );
   }
 }
 
-class FnafPage extends StatelessWidget {
-  final bool isCupertino;
-  const FnafPage({super.key, required this.isCupertino});
-  static const String letraPreview =
-      "It's been so long,\nSince I last have seen my son\n";
-  Widget _buildContenido(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+class CompoScanHome extends StatefulWidget {
+  const CompoScanHome({super.key});
+  @override
+  State<CompoScanHome> createState() => _CompoScanHomeState();
+}
+
+class _CompoScanHomeState extends State<CompoScanHome> {
+  List<dynamic> _devices = [];
+  List<dynamic> _categorias = [];
+  // EMBEBIDO v3: los 27 van adentro del código, ya no depende de que el pubspec cargue el JSON
+  // Si el JSON falla por el 'asset' sin s, igual salen las 12 categorías con sus números
+  static const List<Map<String, dynamic>> _devicesEmb = [
+    {'id': "fuente", 'name': "Fuente de poder", 'icon': "", 'count': 6},
+    {'id': "mother", 'name': "Motherboard", 'icon': "", 'count': 7},
+    {'id': "proyectos", 'name': "Proyectos", 'icon': "", 'count': 5},
+    {'id': "consola", 'name': "Consola / Videojuegos", 'icon': "", 'count': 3},
+    {'id': "audio", 'name': "Audio / Amplificador", 'icon': "", 'count': 3},
+    {'id': "tv", 'name': "TV / Monitor", 'icon': "", 'count': 3},
+  ];
+  static const List<Map<String, dynamic>> _catsEmb = [
+    {
+      'id': "mosfet",
+      'name': "MOSFET",
+      'example': "IRFZ44N",
+      'device_id': "fuente"
+    },
+    {'id': "bga", 'name': "BGA", 'example': "BGA48", 'device_id': "mother"},
+    {
+      'id': "eeprom",
+      'name': "EEPROM / BIOS",
+      'example': "BIOS 24C02",
+      'device_id': "mother"
+    },
+    {
+      'id': "timer",
+      'name': "Timer",
+      'example': "NE555",
+      'device_id': "proyectos"
+    },
+    {
+      'id': "opamp",
+      'name': "OpAmp",
+      'example': "LM358",
+      'device_id': "proyectos"
+    },
+    {'id': "ic", 'name': "IC", 'example': "SOIC8", 'device_id': "mother"},
+    {
+      'id': "transistor",
+      'name': "Transistor",
+      'example': "2N2222",
+      'device_id': "proyectos"
+    },
+    {
+      'id': "diodo",
+      'name': "Diodo",
+      'example': "1N4007",
+      'device_id': "fuente"
+    },
+    {
+      'id': "regulador",
+      'name': "Regulador",
+      'example': "7805",
+      'device_id': "fuente"
+    },
+    {
+      'id': "micro",
+      'name': "Microcontrolador",
+      'example': "ATMEGA328",
+      'device_id': "proyectos"
+    },
+    {
+      'id': "audio_ic",
+      'name': "Audio IC",
+      'example': "LM386",
+      'device_id': "audio"
+    },
+    {
+      'id': "tcon",
+      'name': "T-CON / TV",
+      'example': "T-CON 40",
+      'device_id': "tv"
+    },
+  ];
+  static const List<Map<String, dynamic>> _compsEmb = [
+    {
+      'id': "IRFZ44N",
+      'manufacturer': "Infineon",
+      'location': "Fuente, cerca del transformador",
+      'pinout': "G-D-S",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "fuente",
+      'category_id': "mosfet"
+    },
+    {
+      'id': "IRF540N",
+      'manufacturer': "Vishay",
+      'location': "Fuente, lado motor",
+      'pinout': "G-D-S",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "fuente",
+      'category_id': "mosfet"
+    },
+    {
+      'id': "IRF3205",
+      'manufacturer': "Infineon",
+      'location': "Fuente, inversor",
+      'pinout': "G-D-S",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "fuente",
+      'category_id': "mosfet"
+    },
+    {
+      'id': "MOSFET M",
+      'manufacturer': "Genérico",
+      'location': "Fuente de poder",
+      'pinout': "G-D-S",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "fuente",
+      'category_id': "mosfet"
+    },
+    {
+      'id': "1N4007",
+      'manufacturer': "Genérico",
+      'location': "Fuente, puente rectificador",
+      'pinout': "A-K",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "fuente",
+      'category_id': "diodo"
+    },
+    {
+      'id': "7805",
+      'manufacturer': "TI",
+      'location': "Fuente, regulador 5V",
+      'pinout': "IN-GND-OUT",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "fuente",
+      'category_id': "regulador"
+    },
+    {
+      'id': "BGA48",
+      'manufacturer': "Genérico",
+      'location': "Motherboard, cerca de GPU",
+      'pinout': "Bola 48 pines",
+      'temp_solder': "350",
+      'temp_desolder': "380",
+      'device_id': "mother",
+      'category_id': "bga"
+    },
+    {
+      'id': "BGA256",
+      'manufacturer': "Genérico",
+      'location': "Motherboard, procesador",
+      'pinout': "Bola 256 pines",
+      'temp_solder': "350",
+      'temp_desolder': "380",
+      'device_id': "mother",
+      'category_id': "bga"
+    },
+    {
+      'id': "BIOS 24C02",
+      'manufacturer': "Microchip",
+      'location': "Motherboard, cerca de BIOS",
+      'pinout': "SOIC-8",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "mother",
+      'category_id': "eeprom"
+    },
+    {
+      'id': "25Q64",
+      'manufacturer': "Winbond",
+      'location': "Motherboard, BIOS SPI",
+      'pinout': "SOIC-8",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "mother",
+      'category_id': "eeprom"
+    },
+    {
+      'id': "SOIC8",
+      'manufacturer': "Genérico",
+      'location': "Motherboard, audio / fuente",
+      'pinout': "SOIC-8",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "mother",
+      'category_id': "ic"
+    },
+    {
+      'id': "AMS1117",
+      'manufacturer': "AMS",
+      'location': "Motherboard, regulador 3.3V",
+      'pinout': "IN-GND-OUT",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "mother",
+      'category_id': "regulador"
+    },
+    {
+      'id': "ATMEGA328",
+      'manufacturer': "Atmel",
+      'location': "Proyectos, Arduino",
+      'pinout': "DIP-28",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "proyectos",
+      'category_id': "micro"
+    },
+    {
+      'id': "NE555",
+      'manufacturer': "TI",
+      'location': "Proyectos, timer",
+      'pinout': "DIP-8",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "proyectos",
+      'category_id': "timer"
+    },
+    {
+      'id': "LM358",
+      'manufacturer': "TI",
+      'location': "Proyectos, amplificador",
+      'pinout': "DIP-8",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "proyectos",
+      'category_id': "opamp"
+    },
+    {
+      'id': "2N2222",
+      'manufacturer': "ON",
+      'location': "Proyectos, switch",
+      'pinout': "E-B-C",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "proyectos",
+      'category_id': "transistor"
+    },
+    {
+      'id': "BC547",
+      'manufacturer': "ON",
+      'location': "Proyectos, amplificador",
+      'pinout': "C-B-E",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "proyectos",
+      'category_id': "transistor"
+    },
+    {
+      'id': "1N4148",
+      'manufacturer': "Genérico",
+      'location': "Proyectos, diodo señal",
+      'pinout': "A-K",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "proyectos",
+      'category_id': "diodo"
+    },
+    {
+      'id': "LM386",
+      'manufacturer': "TI",
+      'location': "Audio, amplificador pequeño",
+      'pinout': "DIP-8",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "audio",
+      'category_id': "audio_ic"
+    },
+    {
+      'id': "TDA2030",
+      'manufacturer': "ST",
+      'location': "Audio, amplificador potencia",
+      'pinout': "TO-220",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "audio",
+      'category_id': "audio_ic"
+    },
+    {
+      'id': "PAM8403",
+      'manufacturer': "PAM",
+      'location': "Audio, amplificador clase D",
+      'pinout': "SOP-16",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "audio",
+      'category_id': "audio_ic"
+    },
+    {
+      'id': "T-CON 40",
+      'manufacturer': "Genérico",
+      'location': "TV, tarjeta T-CON",
+      'pinout': "Flex 40 pines",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "tv",
+      'category_id': "tcon"
+    },
+    {
+      'id': "MOSFET TV",
+      'manufacturer': "Genérico",
+      'location': "TV, backlight",
+      'pinout': "G-D-S",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "tv",
+      'category_id': "mosfet"
+    },
+    {
+      'id': "REG TV 1117",
+      'manufacturer': "AMS",
+      'location': "TV, regulador",
+      'pinout': "IN-GND-OUT",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "tv",
+      'category_id': "regulador"
+    },
+    {
+      'id': "BGA Consola",
+      'manufacturer': "Genérico",
+      'location': "Consola, GPU / CPU",
+      'pinout': "Bola",
+      'temp_solder': "350",
+      'temp_desolder': "380",
+      'device_id': "consola",
+      'category_id': "bga"
+    },
+    {
+      'id': "BIOS Consola",
+      'manufacturer': "Genérico",
+      'location': "Consola, BIOS",
+      'pinout': "SOIC-8",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "consola",
+      'category_id': "eeprom"
+    },
+    {
+      'id': "HDMI IC",
+      'manufacturer': "Genérico",
+      'location': "Consola, salida HDMI",
+      'pinout': "QFN",
+      'temp_solder': "300",
+      'temp_desolder': "350",
+      'device_id': "consola",
+      'category_id': "ic"
+    },
+  ];
+  static const Map<String, Map<String, dynamic>> _guiasEmb = {
+    "mosfet": {
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta C4 4mm",
+      "flux": "AMTECH 559",
+      "time_sec": 15,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Kapton alrededor",
+      "risk": "Puedes levantar el pad si calientas de más"
+    },
+    "bga": {
+      "tool": "858D + Estación",
+      "tip": "Boquilla 10mm",
+      "flux": "AMTECH 559",
+      "time_sec": 20,
+      "airflow": "Media-Alta",
+      "wick": "Malla 2mm",
+      "precaution": "Precalentar placa + Kapton",
+      "risk": "Si no precalientas, se levanta la placa"
+    },
+    "eeprom": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Pulsera antiestática",
+      "risk": "Estática puede matar el chip"
+    },
+    "timer": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Usa socket si puedes",
+      "risk": "No lo soldes directo si puedes usar socket"
+    },
+    "opamp": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Cuidado con estática",
+      "risk": "No puentear patas"
+    },
+    "ic": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa pinout",
+      "risk": "No puentear patas"
+    },
+    "transistor": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa E-B-C",
+      "risk": "Si lo pones al revés no jala"
+    },
+    "diodo": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa ánodo-cátodo",
+      "risk": "Si lo pones al revés no rectifica"
+    },
+    "regulador": {
+      "tool": "Estación 60W",
+      "tip": "Punta C4 4mm",
+      "flux": "AMTECH 559",
+      "time_sec": 12,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Disipador si lleva",
+      "risk": "Se calienta si no tiene disipador"
+    },
+    "micro": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 10,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Pulsera antiestática",
+      "risk": "Estática puede matar el micro"
+    },
+    "audio_ic": {
+      "tool": "Estación 60W",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 12,
+      "airflow": "Baja",
+      "wick": "Malla 2mm",
+      "precaution": "Revisa disipador",
+      "risk": "Se escucha distorsión si queda mal soldado"
+    },
+    "tcon": {
+      "tool": "Estación 60W + 858D",
+      "tip": "Punta fina",
+      "flux": "AMTECH 559",
+      "time_sec": 12,
+      "airflow": "Media",
+      "wick": "Malla 2mm",
+      "precaution": "Cuidado con el flex",
+      "risk": "Flex roto = pantalla sin imagen"
+    },
+  };
+  List<dynamic> _componentes = [];
+  Map<String, dynamic> _guias = {};
+  bool _cargando = true;
+
+  String _busqueda = '';
+  String? _deviceFiltro; // null = Todos
+  String? _catFiltro; // null = Todas
+  bool _offline = false;
+  Set<String> _guardados = {};
+  int _tab = 0; // 0=Inicio, 1=Categorías, 2=Guardados, 3=Historial
+  List<String> _historial = [];
+  final _ctrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarTodo();
+  }
+
+  // ---------- SQLite REAL ----------
+  Database? _db;
+  Future<Database> _abrirDB() async {
+    if (_db != null) {
+      return _db!;
+    }
+    final pathDB = p.join(await getDatabasesPath(), 'composcan.db');
+    _db = await openDatabase(
+      pathDB,
+      version: 4,
+      onCreate: (db, version) async {
+        await db.execute(
+            'CREATE TABLE componentes(id TEXT PRIMARY KEY, manufacturer TEXT, location TEXT, pinout TEXT, temp_solder TEXT, temp_desolder TEXT, device_id TEXT, category_id TEXT)');
+        await db.execute('CREATE TABLE guardados(id TEXT PRIMARY KEY)');
+        await db.execute('CREATE TABLE historial(query TEXT PRIMARY KEY)');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        await db.execute('DROP TABLE IF EXISTS componentes');
+        await db.execute('DROP TABLE IF EXISTS guardados');
+        await db.execute('DROP TABLE IF EXISTS historial');
+        await db.execute(
+            'CREATE TABLE componentes(id TEXT PRIMARY KEY, manufacturer TEXT, location TEXT, pinout TEXT, temp_solder TEXT, temp_desolder TEXT, device_id TEXT, category_id TEXT)');
+        await db.execute('CREATE TABLE guardados(id TEXT PRIMARY KEY)');
+        await db.execute('CREATE TABLE historial(query TEXT PRIMARY KEY)');
+      },
+    );
+    return _db!;
+  }
+
+  Future<void> _cargarTodo() async {
+    // v3: primero intenta JSON, pero si falla o viene chiquito, usa lo embebido (27)
+    // Así ya no importa si el pubspec tiene 'asset' sin s
+    try {
+      final db = await _abrirDB();
+      List<Map<String, dynamic>> devsJson = [];
+      List<Map<String, dynamic>> catsJson = [];
+      List<Map<String, dynamic>> compsJson = [];
+      Map<String, dynamic> guiasJson = {};
+      try {
+        final jsonStr =
+            await rootBundle.loadString('assets/data/componentes.json');
+        final data = json.decode(jsonStr) as Map<String, dynamic>;
+        devsJson = (data['devices'] as List).cast<Map<String, dynamic>>();
+        catsJson = (data['categories'] as List).cast<Map<String, dynamic>>();
+        compsJson = (data['components'] as List).cast<Map<String, dynamic>>();
+        guiasJson = data['guides'] as Map<String, dynamic>;
+      } catch (_) {
+        // JSON no cargó (pubspec mal) -> usar embebido
+      }
+      // Si el JSON vino vacío o chiquito, usar embebido
+      if (compsJson.length < 27) {
+        compsJson = _compsEmb.map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+      if (catsJson.length < 12) {
+        catsJson = _catsEmb.map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+      if (devsJson.length < 6) {
+        devsJson =
+            _devicesEmb.map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+      if (guiasJson.isEmpty) {
+        guiasJson =
+            _guiasEmb.map((k, v) => MapEntry(k, Map<String, dynamic>.from(v)));
+      }
+
+      final count = Sqflite.firstIntValue(
+              await db.rawQuery('SELECT COUNT(*) FROM componentes')) ??
+          0;
+      // Si la base vieja tiene 1 y lo embebido trae 27, borrar y resembrar
+      if (count == 0 || count < compsJson.length) {
+        await db.delete('componentes');
+        for (final c in compsJson) {
+          await db.insert(
+              'componentes',
+              {
+                'id': c['id'],
+                'manufacturer': c['manufacturer'],
+                'location': c['location'],
+                'pinout': c['pinout'],
+                'temp_solder': c['temp_solder'],
+                'temp_desolder': c['temp_desolder'],
+                'device_id': c['device_id'],
+                'category_id': c['category_id']
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+      final rows = await db.query('componentes');
+      final guardRows = await db.query('guardados');
+      final histRows = await db.query('historial');
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _devices = devsJson;
+        _categorias = catsJson;
+        _componentes = rows;
+        _guias = guiasJson;
+        _guardados = guardRows.map((e) => e['id'] as String).toSet();
+        _historial = histRows.map((e) => e['query'] as String).toList();
+        _cargando = false;
+      });
+    } catch (e) {
+      // Último respaldo: embebido directo, sin DB
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _devices = _devicesEmb;
+        _categorias = _catsEmb;
+        _componentes = _compsEmb;
+        _guias = _guiasEmb;
+        _cargando = false;
+      });
+    }
+  }
+
+  Future<void> _guardarPrefs() async {
+    final db = await _abrirDB();
+    await db.delete('guardados');
+    for (final id in _guardados) {
+      await db.insert('guardados', {'id': id},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await db.delete('historial');
+    for (final q in _historial) {
+      await db.insert('historial', {'query': q},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  }
+
+  void _agregarHistorial(String q) {
+    if (q.isEmpty) {
+      return;
+    }
+    setState(() {
+      _historial.remove(q);
+      _historial.insert(0, q);
+      if (_historial.length > 5) {
+        _historial = _historial.sublist(0, 5);
+      }
+    });
+    _guardarPrefs();
+  }
+
+  // LIKE %busqueda% - busca en id, fabricante, ubicación
+  List<dynamic> get _live5 {
+    if (_busqueda.isEmpty || _offline) {
+      return [];
+    }
+    final q = _busqueda.toLowerCase();
+    return _componentes
+        .where((c) => (c['id'] as String).toLowerCase().contains(q))
+        .take(5)
+        .toList();
+  }
+
+  List<dynamic> get _lista {
+    return _componentes.where((c) {
+      if (_offline) {
+        return _guardados.contains(c['id']);
+      }
+      final okBus = _busqueda.isEmpty ||
+          (c['id'] as String).toLowerCase().contains(_busqueda.toLowerCase()) ||
+          (c['manufacturer'] as String)
+              .toLowerCase()
+              .contains(_busqueda.toLowerCase());
+      final okDev = _deviceFiltro == null || c['device_id'] == _deviceFiltro;
+      final okCat = _catFiltro == null || c['category_id'] == _catFiltro;
+      return okBus && okDev && okCat;
+    }).toList();
+  }
+
+  int _countCat(String catId) =>
+      _componentes.where((c) => c['category_id'] == catId).length;
+  int _countDev(String devId) =>
+      _componentes.where((c) => c['device_id'] == devId).length;
+
+  void _guardar(dynamic c) async {
+    setState(() => _guardados.add(c['id']));
+    await _guardarPrefs();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Guardado en SQLite ✅ - Ya queda guardado aunque cierres la app'),
+          backgroundColor: kGreen));
+    }
+  }
+
+  void _quitarGuardado(dynamic c) async {
+    setState(() => _guardados.remove(c['id']));
+    await _guardarPrefs();
+  }
+
+  String _nombreCat(String id) {
+    final f = _categorias.where((x) => x['id'] == id);
+    if (f.isEmpty) {
+      return id;
+    }
+    return f.first['name'];
+  }
+
+  String _nombreDev(String id) {
+    final f = _devices.where((x) => x['id'] == id);
+    if (f.isEmpty) {
+      return id;
+    }
+    return f.first['name'];
+  }
+
+  // ---------- Iconos y abrir info - antes iban dentro del build viejo, ahora van como métodos de la clase ----------
+  IconData iconoCat(String id) {
+    switch (id) {
+      case 'mosfet':
+        return Icons.bolt;
+      case 'bga':
+        return Icons.grid_on;
+      case 'eeprom':
+        return Icons.memory;
+      case 'timer':
+        return Icons.timer;
+      case 'opamp':
+        return Icons.show_chart;
+      case 'ic':
+        return Icons.developer_board;
+      case 'transistor':
+        return Icons.electrical_services;
+      case 'diodo':
+        return Icons.arrow_forward;
+      case 'regulador':
+        return Icons.tune;
+      case 'micro':
+        return Icons.smart_toy;
+      case 'audio_ic':
+        return Icons.speaker;
+      case 'tcon':
+        return Icons.tv;
+      default:
+        return Icons.build;
+    }
+  }
+
+  IconData iconoDev(String id) {
+    switch (id) {
+      case 'fuente':
+        return Icons.power;
+      case 'mother':
+        return Icons.computer;
+      case 'proyectos':
+        return Icons.lightbulb;
+      case 'consola':
+        return Icons.videogame_asset;
+      case 'audio':
+        return Icons.speaker;
+      case 'tv':
+        return Icons.tv;
+      default:
+        return Icons.devices;
+    }
+  }
+
+  void abrirInfo(dynamic comp) {
+    _agregarHistorial(comp['id']);
+    final guia = _guias[comp['category_id']] ?? {};
+    final guardado = _guardados.contains(comp['id']);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetalleCompo(
+          comp: Map<String, dynamic>.from(comp as Map),
+          guia: Map<String, dynamic>.from(guia),
+          guardado: guardado,
+          onGuardar: () => _guardar(comp),
+          onQuitar: () => _quitarGuardado(comp),
+        ),
+      ),
+    );
+  }
+
+  // ---------- Tarjeta de componente - limpia, con aire ----------
+  Widget _cardComponente(dynamic comp) {
+    final guia = _guias[comp['category_id']] ?? {};
+    final guardado = _guardados.contains(comp['id']);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                  color: (isCupertino
-                          ? CupertinoColors.systemPurple
-                          : Colors.deepPurple)
-                      .withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(isCupertino ? CupertinoIcons.star_fill : Icons.star,
-                    size: 14,
-                    color: isCupertino
-                        ? CupertinoColors.systemPurple
-                        : Colors.deepPurple),
-                const SizedBox(width: 6),
-                Text("EASTER EGG",
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
-                        color: isCupertino
-                            ? CupertinoColors.systemPurple
-                            : Colors.deepPurple))
-              ]),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: kLightGreen,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      iconoCat(comp['category_id']),
+                      size: 26,
+                      color: kGreen,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        comp['id'],
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 18,
+                          color: kSlate,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${comp['manufacturer']}  •  ${comp['location']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            const TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: kLightGreen,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              _nombreCat(comp['category_id']),
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  color: kGreen),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: kBg,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              _nombreDev(comp['device_id']),
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: kSlate),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(
+                    guardado ? Icons.bookmark : Icons.bookmark_border,
+                    color: guardado ? kGreen : Colors.grey,
+                  ),
+                  onPressed: () {
+                    if (guardado) {
+                      _quitarGuardado(comp);
+                    } else {
+                      _guardar(comp);
+                    }
+                  },
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            Text("5 Noches con Alfredo",
-                style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: isCupertino ? Colors.white : Colors.black87,
-                    letterSpacing: -0.5)),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
             Container(
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.purple.withValues(alpha: 0.2),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8))
-                  ]),
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Image.asset('asset/images/papu.png',
-                      height: 160, fit: BoxFit.cover)),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: isCupertino ? const Color(0xFF1E1E28) : Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                    color: (isCupertino
-                            ? CupertinoColors.systemPurple
-                            : Colors.deepPurple)
-                        .withValues(alpha: 0.15)),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 12)
-                ],
+                color: kBg,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(children: [
-                    Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                            color: isCupertino
-                                ? CupertinoColors.systemPurple
-                                : Colors.deepPurple,
-                            borderRadius: BorderRadius.circular(8)),
-                        child: const Icon(Icons.music_note,
-                            size: 14, color: Colors.white)),
-                    const SizedBox(width: 10),
-                    const Text("It's Been So Long",
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                    const Spacer(),
-                    const Icon(Icons.favorite,
-                        size: 16, color: Colors.pinkAccent)
-                  ]),
-                  const SizedBox(height: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.local_fire_department,
+                                size: 14, color: kAmber),
+                            const SizedBox(width: 4),
+                            const Text('SOLDAR',
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.grey)),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${comp['temp_solder']}°',
+                          style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: kSlate),
+                        ),
+                        Text(
+                          '${guia['tool'] ?? 'Estación 60W'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              const TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
                   Container(
-                      height: 1,
-                      color: (isCupertino
-                              ? CupertinoColors.systemGrey
-                              : Colors.grey)
-                          .withValues(alpha: 0.15)),
-                  const SizedBox(height: 12),
-                  const Text(letraPreview,
-                      style: TextStyle(
-                          fontSize: 15,
-                          height: 1.6,
-                          fontStyle: FontStyle.italic,
-                          fontWeight: FontWeight.w500)),
+                      width: 1, height: 36, color: const Color(0xFFE5E7EB)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.build, size: 14, color: kGreen),
+                            const SizedBox(width: 4),
+                            const Text('DESOLDAR',
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.grey)),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${comp['temp_desolder']}°',
+                          style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: kSlate),
+                        ),
+                        Text(
+                          'Pinout ${comp['pinout']}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              const TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              height: 50,
-              child: isCupertino
-                  ? CupertinoButton.filled(
-                      borderRadius: BorderRadius.circular(14),
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text("Regresar",
-                          style: TextStyle(fontWeight: FontWeight.bold)))
-                  : ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.deepPurple,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
-                          elevation: 0),
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text("Regresar",
-                          style: TextStyle(fontWeight: FontWeight.bold))),
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kGreen,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
+                ),
+                icon: const Icon(Icons.info_outline, size: 18),
+                label: const Text('Ver info  •  Soldar / Desoldar',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                onPressed: () => abrirInfo(comp),
+              ),
             ),
-            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _botonBarra(IconData icon, String label, int idx) {
+    final sel = _tab == idx;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _tab = idx;
+          });
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: sel ? kGreen : Colors.grey),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: sel ? FontWeight.w900 : FontWeight.w600,
+                color: sel ? kGreen : Colors.grey,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Container(
+              width: 22,
+              height: 3,
+              decoration: BoxDecoration(
+                color: sel ? kGreen : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
           ],
         ),
       ),
@@ -671,83 +1078,1098 @@ class FnafPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isCupertino) {
-      return CupertinoTheme(
-          data: const CupertinoThemeData(brightness: Brightness.dark),
-          child: CupertinoPageScaffold(
-              backgroundColor: const Color(0xFF0A0A0F),
-              navigationBar: const CupertinoNavigationBar(
-                  middle: Text("5 noches con alfredo")),
-              child: _buildContenido(context)));
-    } else {
-      return Scaffold(
-          appBar: AppBar(
-              title: const Text("5 noches con alfredo"),
-              backgroundColor: Colors.white,
-              elevation: 0),
-          backgroundColor: const Color(0xFFF8F6FF),
-          body: _buildContenido(context));
+    if (_cargando) {
+      return const Scaffold(
+          body: Center(child: CircularProgressIndicator(color: kGreen)));
     }
+    final lista = _lista;
+    final cats = _categorias;
+    final live5 = _live5;
+    final guardadosLista =
+        _componentes.where((c) => _guardados.contains(c['id'])).toList();
+    return Scaffold(
+      backgroundColor: kBg,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.white,
+        title: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                  color: kGreen, borderRadius: BorderRadius.circular(11)),
+              child: const Center(
+                  child: Text('C',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 20))),
+            ),
+            const SizedBox(width: 10),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('CompoScan',
+                    style: TextStyle(
+                        color: kSlate,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 18,
+                        height: 1)),
+                Text('Tu taller en el bolsillo',
+                    style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        height: 1.2)),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _offline = !_offline;
+              });
+            },
+            child: Container(
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: _offline ? const Color(0xFFFEF3C7) : kLightGreen,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                children: [
+                  Icon(_offline ? Icons.wifi_off : Icons.wifi,
+                      size: 14, color: _offline ? Colors.orange : kGreen),
+                  const SizedBox(width: 4),
+                  Text(_offline ? 'OFFLINE' : 'ONLINE',
+                      style: TextStyle(
+                          color: _offline ? Colors.orange : kGreen,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          final res = await Navigator.push<String>(
+              context, MaterialPageRoute(builder: (_) => const PantallaQR()));
+          if (res != null && res.isNotEmpty) {
+            setState(() {
+              _busqueda = res;
+              _ctrl.text = res;
+              _tab = 0;
+            });
+            _agregarHistorial(res);
+          }
+        },
+        backgroundColor: kSlate,
+        foregroundColor: Colors.white,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.qr_code_scanner, size: 26),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: BottomAppBar(
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 8,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        color: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 8,
+        child: Row(
+          children: [
+            _botonBarra(Icons.home, 'Inicio', 0),
+            _botonBarra(Icons.grid_view, 'Categorías', 1),
+            const SizedBox(width: 56),
+            _botonBarra(Icons.bookmark, 'Guardados', 2),
+            _botonBarra(Icons.history, 'Historial', 3),
+          ],
+        ),
+      ),
+      body: _tab == 1
+          ? _paginaCategorias(cats)
+          : _tab == 2
+              ? _paginaGuardados(guardadosLista)
+              : _tab == 3
+                  ? _paginaHistorial()
+                  : _paginaInicio(lista, cats, live5),
+    );
+  }
+
+  // ---------- PÁGINA INICIO - con barra verde y buscador sin tapar ----------
+  Widget _paginaInicio(
+      List<dynamic> lista, List<dynamic> cats, List<dynamic> live5) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 90),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  colors: [Color(0xFF16A34A), Color(0xFF15803D)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight),
+              borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(28),
+                  bottomRight: Radius.circular(28)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('¿Qué vas a soldar hoy?',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        height: 1.1)),
+                const SizedBox(height: 6),
+                Text(
+                  '${_componentes.length} componentes  •  ${_categorias.length} categorías  •  ${_devices.length} dispositivos',
+                  style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.10),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4))
+                    ],
+                  ),
+                  child: TextField(
+                    controller: _ctrl,
+                    onChanged: (v) {
+                      setState(() {
+                        _busqueda = v;
+                      });
+                    },
+                    onSubmitted: (v) {
+                      _agregarHistorial(v);
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Busca IRFZ44N, 7805, NE555...',
+                      hintStyle:
+                          const TextStyle(color: Colors.grey, fontSize: 14),
+                      prefixIcon: const Icon(Icons.search, color: kGreen),
+                      suffixIcon: _busqueda.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 20),
+                              onPressed: () {
+                                _ctrl.clear();
+                                setState(() {
+                                  _busqueda = '';
+                                });
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
+                if (live5.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14)),
+                    child: Column(
+                      children: live5.map((c) {
+                        return ListTile(
+                          dense: true,
+                          title: Text(c['id'],
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w900, color: kSlate)),
+                          subtitle: Text(
+                              '${c['manufacturer']} • ${c['location']}',
+                              style: const TextStyle(fontSize: 12)),
+                          trailing: const Icon(Icons.arrow_forward_ios,
+                              size: 14, color: kGreen),
+                          onTap: () {
+                            _agregarHistorial(c['id']);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => DetalleCompo(
+                                  comp: Map<String, dynamic>.from(c as Map),
+                                  guia: Map<String, dynamic>.from(
+                                      _guias[c['category_id']] ?? {}),
+                                  guardado: _guardados.contains(c['id']),
+                                  onGuardar: () => _guardar(c),
+                                  onQuitar: () => _quitarGuardado(c),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                if (_offline)
+                  Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                        color: kAmber, borderRadius: BorderRadius.circular(12)),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.warning_amber_rounded,
+                            size: 18, color: kSlate),
+                        SizedBox(width: 8),
+                        Expanded(
+                            child: Text(
+                                'Sin conexión  •  Solo guardados offline',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                    color: kSlate))),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _chipRapido('MOSFET', Icons.bolt),
+                      _chipRapido('BGA', Icons.grid_on),
+                      _chipRapido('EEPROM', Icons.memory),
+                      _chipRapido('Fuente', Icons.power),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Categorías',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                        color: kSlate)),
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _tab = 1;
+                    });
+                  },
+                  child: const Text('Ver todas →',
+                      style: TextStyle(
+                          color: kGreen,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 108,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: cats.length + 1,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, idx) {
+                if (idx == 0) {
+                  final sel = _catFiltro == null;
+                  return _tarjetaCatHorizontal(
+                      'Todas', '${_componentes.length} comp.', Icons.apps, sel,
+                      () {
+                    setState(() {
+                      _catFiltro = null;
+                    });
+                  });
+                }
+                final cat = cats[idx - 1];
+                final sel = _catFiltro == cat['id'];
+                final count = _countCat(cat['id']);
+                return _tarjetaCatHorizontal(
+                    cat['name'],
+                    '$count comp. • ${cat['example'] ?? ''}',
+                    iconoCat(cat['id']),
+                    sel, () {
+                  setState(() {
+                    _catFiltro = sel ? null : cat['id'] as String;
+                  });
+                });
+              },
+            ),
+          ),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Dispositivos',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                        color: kSlate)),
+                Text('${_devices.length} dispositivos',
+                    style: const TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                _chipDispositivo(
+                    'Todos', null, _componentes.length, Icons.all_inclusive),
+                ..._devices.map((d) {
+                  return _chipDispositivo(d['name'], d['id'],
+                      _countDev(d['id']), iconoDev(d['id']));
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Componentes',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                        color: kSlate)),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: kLightGreen,
+                      borderRadius: BorderRadius.circular(20)),
+                  child: Text('${lista.length} resultados',
+                      style: const TextStyle(
+                          color: kGreen,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              _offline
+                  ? 'Guardados offline'
+                  : 'Toca un componente para ver QUÉ + CÓMO + CON QUÉ',
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_catFiltro != null || _deviceFiltro != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.filter_alt, size: 18, color: kSlate),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Filtro: ${_catFiltro != null ? _nombreCat(_catFiltro!) : ''}${_catFiltro != null && _deviceFiltro != null ? '  •  ' : ''}${_deviceFiltro != null ? _nombreDev(_deviceFiltro!) : ''}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            color: kSlate),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _catFiltro = null;
+                          _deviceFiltro = null;
+                        });
+                      },
+                      child: const Text('Limpiar',
+                          style: TextStyle(
+                              color: kGreen,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                if (lista.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE5E7EB))),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.search_off, size: 32, color: Colors.grey),
+                        SizedBox(height: 8),
+                        Text('No hay nada aquí',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900, color: kSlate)),
+                        SizedBox(height: 4),
+                        Text('Quita el filtro para ver todo',
+                            style: TextStyle(color: Colors.grey, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ...lista.map((comp) => _cardComponente(comp)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chipRapido(String label, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            if (label == 'Fuente') {
+              _deviceFiltro = 'fuente';
+              _catFiltro = null;
+            } else {
+              _catFiltro = label.toLowerCase();
+              _deviceFiltro = null;
+            }
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white30)),
+          child: Row(
+            children: [
+              Icon(icon, size: 14, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tarjetaCatHorizontal(
+      String name, String sub, IconData icon, bool sel, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 138,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: sel ? kGreen : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: sel ? kGreen : const Color(0xFFE5E7EB)),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2))
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                  color: sel ? Colors.white24 : kLightGreen,
+                  borderRadius: BorderRadius.circular(9)),
+              child: Center(
+                  child:
+                      Icon(icon, size: 18, color: sel ? Colors.white : kGreen)),
+            ),
+            const Spacer(),
+            Text(name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    color: sel ? Colors.white : kSlate)),
+            const SizedBox(height: 2),
+            Text(sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 11, color: sel ? Colors.white70 : Colors.grey)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chipDispositivo(String name, String? id, int count, IconData icon) {
+    final sel = _deviceFiltro == id;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _deviceFiltro = sel ? null : id;
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: sel ? kGreen : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: sel ? kGreen : const Color(0xFFE5E7EB)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 15, color: sel ? Colors.white : kSlate),
+              const SizedBox(width: 6),
+              Text(name,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      color: sel ? Colors.white : kSlate)),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                    color: sel ? Colors.white : kLightGreen,
+                    borderRadius: BorderRadius.circular(20)),
+                child: Text('$count',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: sel ? kGreen : kGreen)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _paginaCategorias(List<dynamic> cats) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Categorías',
+              style: TextStyle(
+                  fontWeight: FontWeight.w900, fontSize: 20, color: kSlate)),
+          const SizedBox(height: 4),
+          const Text('Toca una para filtrar en Inicio',
+              style: TextStyle(color: Colors.grey, fontSize: 12)),
+          const SizedBox(height: 14),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.55),
+            itemCount: cats.length,
+            itemBuilder: (context, idx) {
+              final cat = cats[idx];
+              final count = _countCat(cat['id']);
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _catFiltro = cat['id'] as String;
+                    _deviceFiltro = null;
+                    _tab = 0;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                      boxShadow: [
+                        BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2))
+                      ]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                  color: kLightGreen,
+                                  borderRadius: BorderRadius.circular(9)),
+                              child: Center(
+                                  child: Icon(iconoCat(cat['id']),
+                                      size: 18, color: kGreen))),
+                          Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                  color: kLightGreen,
+                                  borderRadius: BorderRadius.circular(20)),
+                              child: Text('$count',
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                      color: kGreen))),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(cat['name'],
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              color: kSlate)),
+                      const SizedBox(height: 2),
+                      Text('Ej: ${cat['example'] ?? ''}',
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.grey)),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paginaGuardados(List<dynamic> guardadosLista) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                  child: Text('Guardados offline',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 20,
+                          color: kSlate))),
+              Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: kLightGreen,
+                      borderRadius: BorderRadius.circular(20)),
+                  child: Text('${guardadosLista.length} guardados',
+                      style: const TextStyle(
+                          color: kGreen,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12))),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text('Tu mochila: lo que ya guardaste para usar sin internet',
+              style: TextStyle(color: Colors.grey, fontSize: 12)),
+          const SizedBox(height: 14),
+          if (guardadosLista.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5E7EB))),
+              child: const Column(
+                children: [
+                  Icon(Icons.bookmark_border, size: 32, color: Colors.grey),
+                  SizedBox(height: 8),
+                  Text('Aún no tienes guardados',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900, color: kSlate)),
+                  SizedBox(height: 4),
+                  Text('Toca el marcador en un componente para guardarlo aquí',
+                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                      textAlign: TextAlign.center),
+                ],
+              ),
+            ),
+          ...guardadosLista.map((comp) => _cardComponente(comp)),
+        ],
+      ),
+    );
+  }
+
+  Widget _paginaHistorial() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Historial',
+              style: TextStyle(
+                  fontWeight: FontWeight.w900, fontSize: 20, color: kSlate)),
+          const SizedBox(height: 4),
+          const Text('Tus últimas búsquedas',
+              style: TextStyle(color: Colors.grey, fontSize: 12)),
+          const SizedBox(height: 14),
+          if (_historial.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5E7EB))),
+              child: const Column(
+                children: [
+                  Icon(Icons.history, size: 32, color: Colors.grey),
+                  SizedBox(height: 8),
+                  Text('Sin historial todavía',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900, color: kSlate)),
+                  SizedBox(height: 4),
+                  Text('Busca un IRFZ44N y aquí te va a aparecer',
+                      style: TextStyle(color: Colors.grey, fontSize: 12)),
+                ],
+              ),
+            ),
+          ..._historial.map((h) {
+            return GestureDetector(
+              onTap: () {
+                setState(() {
+                  _busqueda = h;
+                  _ctrl.text = h;
+                  _tab = 0;
+                });
+              },
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE5E7EB))),
+                child: Row(
+                  children: [
+                    Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                            color: kLightGreen,
+                            borderRadius: BorderRadius.circular(9)),
+                        child: const Center(
+                            child:
+                                Icon(Icons.history, size: 18, color: kGreen))),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Text(h,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                                color: kSlate))),
+                    const Icon(Icons.arrow_forward_ios,
+                        size: 14, color: Colors.grey),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
   }
 }
 
-class GifAnimado extends StatefulWidget {
-  final String path;
-  const GifAnimado({super.key, required this.path});
+class DetalleCompo extends StatelessWidget {
+  final dynamic comp;
+  final Map<String, dynamic> guia;
+  final bool guardado;
+  final VoidCallback onGuardar;
+  final VoidCallback onQuitar;
+  const DetalleCompo(
+      {super.key,
+      required this.comp,
+      required this.guia,
+      required this.guardado,
+      required this.onGuardar,
+      required this.onQuitar});
+
+  Widget _fila(String t, String v) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+            width: 110,
+            child: Text(t,
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                    color: Colors.grey))),
+        Expanded(child: Text(v, style: const TextStyle(fontSize: 13)))
+      ]));
+
   @override
-  State<GifAnimado> createState() => _GifAnimadoState();
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        backgroundColor: kBg,
+        appBar: AppBar(
+            backgroundColor: Colors.white,
+            title: Text(comp['id'],
+                style: const TextStyle(fontWeight: FontWeight.w900)),
+            bottom: const TabBar(
+                labelColor: Colors.white,
+                unselectedLabelColor: kSlate,
+                indicator: BoxDecoration(
+                    color: kGreen,
+                    borderRadius: BorderRadius.all(Radius.circular(12))),
+                tabs: [
+                  Tab(text: 'Info'),
+                  Tab(text: 'Soldar'),
+                  Tab(text: 'Desoldar')
+                ])),
+        body: Column(children: [
+          Container(
+              width: double.infinity,
+              margin: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE5E7EB))),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${comp['manufacturer']} • ${comp['location']}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 14)),
+                    const SizedBox(height: 6),
+                    Text(
+                        'Pinout ${comp['pinout']} • ${comp['temp_solder']}° / ${comp['temp_desolder']}°',
+                        style: const TextStyle(fontSize: 13)),
+                    const SizedBox(height: 8),
+                    Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: kLightGreen,
+                            borderRadius: BorderRadius.circular(12)),
+                        child: Text(
+                            'Sugerido: ${guia['tool'] ?? 'Estación 60W'}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                                color: kGreen)))
+                  ])),
+          Expanded(
+              child: TabBarView(children: [
+            SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE5E7EB))),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('QUE es',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900, fontSize: 15)),
+                          const SizedBox(height: 10),
+                          _fila('Nombre', comp['id']),
+                          _fila('Fabricante', comp['manufacturer']),
+                          _fila('Ubicación', comp['location']),
+                          _fila('Pinout', comp['pinout']),
+                          _fila('Temp soldar', '${comp['temp_solder']}°'),
+                          _fila('Temp desoldar', '${comp['temp_desolder']}°')
+                        ]))),
+            SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE5E7EB))),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('COMO soldarlo',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900, fontSize: 15)),
+                          const SizedBox(height: 10),
+                          _fila('Herramienta', guia['tool'] ?? 'Estación 60W'),
+                          _fila('Punta', guia['tip'] ?? 'Punta C4'),
+                          _fila('Temp', '${comp['temp_solder']}°'),
+                          _fila('Flux', guia['flux'] ?? 'AMTECH 559'),
+                          _fila('Tiempo', '${guia['time_sec'] ?? 15} seg')
+                        ]))),
+            SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                        color: kLightGreen,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: kGreen, width: 2)),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('CON QUE desoldarlo',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 15,
+                                  color: kGreen)),
+                          const SizedBox(height: 10),
+                          _fila('Herramienta',
+                              guia['tool'] ?? 'Estación 60W + 858D'),
+                          _fila('Punta', guia['tip'] ?? 'Punta C4'),
+                          _fila('Temp', '${comp['temp_desolder']}°'),
+                          _fila('Airflow', guia['airflow'] ?? 'Media'),
+                          _fila('Malla', guia['wick'] ?? 'Malla 2mm'),
+                          _fila('Precaución', guia['precaution'] ?? 'Kapton'),
+                          _fila('Riesgo', guia['risk'] ?? 'Levantar pad'),
+                          const SizedBox(height: 8),
+                          const Text(
+                              'Técnica: Calentar por debajo + malla. No jalar.',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold))
+                        ]))),
+          ])),
+          Padding(
+              padding: const EdgeInsets.all(16),
+              child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: kGreen,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16))),
+                      icon: Icon(guardado ? Icons.check : Icons.download),
+                      label: Text(
+                          guardado
+                              ? '✓ Guardado en offline'
+                              : 'Guardar en offline',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 15)),
+                      onPressed: () {
+                        if (guardado) {
+                          onQuitar();
+                        } else {
+                          onGuardar();
+                        }
+                        Navigator.pop(context);
+                      }))),
+        ]),
+      ),
+    );
+  }
 }
 
-class _GifAnimadoState extends State<GifAnimado> {
-  ui.Codec? _codec;
-  ui.Image? _currentImage;
-  bool _running = true;
+// ================= QR / CÁMARA =================
+class PantallaQR extends StatefulWidget {
+  const PantallaQR({super.key});
   @override
-  void initState() {
-    super.initState();
-    _loadGif();
-  }
+  State<PantallaQR> createState() => _PantallaQRState();
+}
 
-  Future<void> _loadGif() async {
-    try {
-      final ByteData data = await rootBundle.load(widget.path);
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      if (!mounted) return;
-      _codec = codec;
-      _animate();
-    } catch (e) {
-      debugPrint("Error cargando gif: $e");
-    }
-  }
-
-  Future<void> _animate() async {
-    if (_codec == null) return;
-    while (_running && mounted) {
-      try {
-        final frame = await _codec!.getNextFrame();
-        if (!_running || !mounted) break;
-        setState(() => _currentImage = frame.image);
-        await Future.delayed(frame.duration);
-      } catch (_) {
-        break;
-      }
-    }
-  }
-
+class _PantallaQRState extends State<PantallaQR> {
+  final _scanner = MobileScannerController(
+      detectionSpeed: DetectionSpeed.normal, facing: CameraFacing.back);
+  bool _ya = false;
   @override
   void dispose() {
-    _running = false;
-    _codec?.dispose();
+    _scanner.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_currentImage == null) {
-      return const SizedBox(
-          height: 160,
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
-    }
-    return RawImage(image: _currentImage, height: 160, fit: BoxFit.contain);
+    return Scaffold(
+      appBar: AppBar(
+          title: const Text('Escanear QR / Código',
+              style: TextStyle(fontWeight: FontWeight.w900))),
+      body: Column(children: [
+        Expanded(
+            child: MobileScanner(
+                controller: _scanner,
+                onDetect: (cap) {
+                  if (_ya) {
+                    return;
+                  }
+                  final code = cap.barcodes.firstOrNull?.rawValue;
+                  if (code != null && code.isNotEmpty) {
+                    _ya = true;
+                    Navigator.pop(context, code);
+                  }
+                })),
+        const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+                'Apunta al código del componente, ej. IRFZ44N\nSi no está en la mochila, va a buscar a la biblioteca y guarda fotocopia',
+                textAlign: TextAlign.center)),
+      ]),
+    );
   }
 }
