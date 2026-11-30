@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.2
+  http: ^1.2.2
   sqflite: ^2.3.0
   path: ^1.9.0
   mobile_scanner: ^5.0.0

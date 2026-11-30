@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -530,6 +531,15 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   List<String> _historial = [];
   final _ctrl = TextEditingController();
 
+  // ---------- PASO 7: Scraping + Gemini ----------
+  bool _buscandoOnline = false;
+  Map<String, dynamic>? _resultadoOnline;
+  String _errorOnline = '';
+  // En Chrome web deja http://localhost:3000
+  // En celular fisico (Xiaomi) pon la IP de tu compu, ej: http://192.168.1.50:3000
+  // Tu compu y tu cel tienen que estar en el mismo WiFi y el backend prendido
+  static const String _backendUrl = 'http://localhost:3000';
+
   @override
   void initState() {
     super.initState();
@@ -716,9 +726,7 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   }
 
   void _agregarHistorial(String q) {
-    if (q.isEmpty) {
-      return;
-    }
+    if (q.isEmpty) return;
     setState(() {
       _historial.remove(q);
       _historial.insert(0, q);
@@ -762,7 +770,7 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   int _countDev(String devId) =>
       _componentes.where((c) => c['device_id'] == devId).length;
 
-  void _guardar(dynamic c) async {
+  Future<void> _guardar(dynamic c) async {
     setState(() => _guardados.add(c['id']));
     try {
       await _guardarPrefs();
@@ -774,7 +782,7 @@ class _CompoScanHomeState extends State<CompoScanHome> {
     }
   }
 
-  void _quitarGuardado(dynamic c) async {
+  Future<void> _quitarGuardado(dynamic c) async {
     setState(() => _guardados.remove(c['id']));
     try {
       await _guardarPrefs();
@@ -822,6 +830,76 @@ class _CompoScanHomeState extends State<CompoScanHome> {
       _tab = 0;
     });
     _agregarHistorial(q);
+  }
+
+  // ---------- PASO 7: Buscar en linea con scraping + Gemini ----------
+  Future<void> _buscarOnline() async {
+    final q = _busqueda.trim();
+    if (q.isEmpty) {
+      return;
+    }
+    setState(() {
+      _buscandoOnline = true;
+      _errorOnline = '';
+      _resultadoOnline = null;
+    });
+    try {
+      final uri = Uri.parse('$_backendUrl/buscar?q=${Uri.encodeComponent(q)}');
+      final res = await http.get(uri).timeout(const Duration(seconds: 90));
+      if (res.statusCode != 200) {
+        throw Exception('Backend respondio ${res.statusCode}');
+      }
+      final datos = jsonDecode(res.body) as Map<String, dynamic>;
+      if (datos['ok'] != true) {
+        throw Exception(datos['error'] ?? 'No se pudo buscar en linea');
+      }
+      final comp = Map<String, dynamic>.from(datos['componente'] as Map);
+      // La guia viene dentro del componente, la guardamos tambien en _guias para que Detalle la muestre
+      if (comp['guia'] != null) {
+        final g = Map<String, dynamic>.from(comp['guia'] as Map);
+        _guias[comp['category_id']] = g;
+      }
+      setState(() {
+        _resultadoOnline = comp;
+        _buscandoOnline = false;
+      });
+      _agregarHistorial(q);
+    } catch (e) {
+      setState(() {
+        _buscandoOnline = false;
+        _errorOnline =
+            'No se pudo buscar en linea. Revisa que el backend este prendido en $_backendUrl y que tengas internet. Error: $e';
+      });
+    }
+  }
+
+  // Guardar un resultado online: lo metemos a _componentes y a guardados, para que quede como fotocopia local
+  Future<void> _guardarOnline() async {
+    final comp = _resultadoOnline;
+    if (comp == null) {
+      return;
+    }
+    // Si ya existe en _componentes, no lo duplicamos
+    final yaExiste = _componentes.any((c) => c['id'] == comp['id']);
+    if (!yaExiste) {
+      setState(() {
+        _componentes.add(Map<String, dynamic>.from(comp));
+      });
+    }
+    await _guardar(comp);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Guardado - Ya queda como fotocopia local'),
+          backgroundColor: kGreen));
+    }
+  }
+
+  void _limpiarOnline() {
+    setState(() {
+      _resultadoOnline = null;
+      _errorOnline = '';
+      _buscandoOnline = false;
+    });
   }
 
   Future<void> _confirmarVaciarGuardados() async {
@@ -1434,6 +1512,8 @@ class _CompoScanHomeState extends State<CompoScanHome> {
                     onChanged: (v) {
                       setState(() {
                         _busqueda = v;
+                        _resultadoOnline = null;
+                        _errorOnline = '';
                       });
                     },
                     onSubmitted: (v) {
@@ -1724,16 +1804,189 @@ class _CompoScanHomeState extends State<CompoScanHome> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: const Color(0xFFE5E7EB))),
-                    child: const Column(
+                    child: Column(
                       children: [
-                        Icon(Icons.search_off, size: 32, color: Colors.grey),
-                        SizedBox(height: 8),
-                        Text('No hay nada aquí',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w900, color: kSlate)),
-                        SizedBox(height: 4),
-                        Text('Quita el filtro para ver todo',
-                            style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        const Icon(Icons.search_off,
+                            size: 32, color: Colors.grey),
+                        const SizedBox(height: 8),
+                        Text(
+                            _busqueda.isNotEmpty
+                                ? 'No lo tienes local: $_busqueda'
+                                : 'No hay nada aquí',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w900, color: kSlate),
+                            textAlign: TextAlign.center),
+                        const SizedBox(height: 4),
+                        Text(
+                            _busqueda.isNotEmpty && !_offline
+                                ? 'Buscalo en linea con scraping + Gemini'
+                                : 'Quita el filtro para ver todo',
+                            style: const TextStyle(
+                                color: Colors.grey, fontSize: 12),
+                            textAlign: TextAlign.center),
+                        if (_busqueda.isNotEmpty && !_offline)
+                          const SizedBox(height: 14),
+                        if (_busqueda.isNotEmpty && !_offline)
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: kGreen,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12))),
+                              onPressed: _buscandoOnline ? null : _buscarOnline,
+                              icon: _buscandoOnline
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                          color: Colors.white, strokeWidth: 2))
+                                  : const Icon(Icons.cloud_download, size: 18),
+                              label: Text(_buscandoOnline
+                                  ? 'Buscando... puede tardar 1 min, no cierres'
+                                  : 'Buscar en linea con IA'),
+                            ),
+                          ),
+                        if (_errorOnline.isNotEmpty) const SizedBox(height: 10),
+                        if (_errorOnline.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(10),
+                                border:
+                                    Border.all(color: const Color(0xFFFECACA))),
+                            child: Text(_errorOnline,
+                                style: const TextStyle(
+                                    color: Color(0xFF991B1B), fontSize: 12)),
+                          ),
+                        if (_resultadoOnline != null)
+                          const SizedBox(height: 14),
+                        if (_resultadoOnline != null)
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(12),
+                                border:
+                                    Border.all(color: const Color(0xFFBFDBFE))),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                            color: kLightGreen,
+                                            borderRadius:
+                                                BorderRadius.circular(10)),
+                                        child: Center(
+                                            child: Text(
+                                                (_resultadoOnline!['id']
+                                                            as String)
+                                                        .isNotEmpty
+                                                    ? (_resultadoOnline!['id']
+                                                        as String)[0]
+                                                    : '?',
+                                                style: const TextStyle(
+                                                    fontWeight: FontWeight.w900,
+                                                    color: kGreen,
+                                                    fontSize: 18)))),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(_resultadoOnline!['id'] ?? '',
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                  fontSize: 15,
+                                                  color: kSlate)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                              '${_resultadoOnline!['manufacturer'] ?? ''} - ${_resultadoOnline!['package'] ?? ''}',
+                                              style: const TextStyle(
+                                                  color: Colors.grey,
+                                                  fontSize: 12)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                              'Soldar ${_resultadoOnline!['temp_solder'] ?? ''} / Desoldar ${_resultadoOnline!['temp_desolder'] ?? ''}',
+                                              style: const TextStyle(
+                                                  color: kGreen,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700)),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(_resultadoOnline!['que_es'] ?? '',
+                                    style: const TextStyle(
+                                        color: kSlate, fontSize: 13)),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                            backgroundColor: kGreen,
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12))),
+                                        onPressed: () {
+                                          final comp =
+                                              Map<String, dynamic>.from(
+                                                  _resultadoOnline!);
+                                          final guia =
+                                              Map<String, dynamic>.from(
+                                                  _guias[comp['category_id']] ??
+                                                      {});
+                                          Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                  builder: (_) => DetalleCompo(
+                                                      comp: comp,
+                                                      guia: guia,
+                                                      guardado: _guardados
+                                                          .contains(comp['id']),
+                                                      onGuardar: () =>
+                                                          _guardarOnline(),
+                                                      onQuitar: () =>
+                                                          _quitarGuardado(
+                                                              comp))));
+                                        },
+                                        child: const Text('Ver info'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: OutlinedButton(
+                                        style: OutlinedButton.styleFrom(
+                                            foregroundColor: kGreen,
+                                            side:
+                                                const BorderSide(color: kGreen),
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12))),
+                                        onPressed: _guardarOnline,
+                                        child: const Text('Guardar'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                TextButton(
+                                    onPressed: _limpiarOnline,
+                                    child:
+                                        const Text('Limpiar resultado online')),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
