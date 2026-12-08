@@ -1,5 +1,5 @@
 name: composcan_clean
-description: CompoScan - Proyecto Flutter con tema claro/oscuro y FNAF
+description: CompoScan - Tu taller en el bolsillo
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -10,6 +10,11 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.2
+  shared_preferences: ^2.2.0
+  mobile_scanner: ^5.2.0
+  sqflite: ^2.3.0
+  path: ^1.9.0
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:
@@ -19,4 +24,4 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - asset/images/
+    - assets/data/componentes.json

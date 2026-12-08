@@ -1,0 +1,1 @@
+{"dependencies":{"@google/genai":"^1.0.0","axios":"^1.7.0","cheerio":"^1.0.0","cors":"^2.8.5","dotenv":"^16.4.0","express":"^4.19.0"},"description":"CompoScan backend - scraping + Gemini - listo para Render","engines":{"node":">=18.0.0"},"main":"server.js","name":"composcan-backend","scripts":{"start":"node server.js"},"version":"1.0.0"}
