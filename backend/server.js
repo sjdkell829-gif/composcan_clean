@@ -18,6 +18,14 @@ const { GoogleGenAI } = require('@google/genai'); // SDK NUEVO, si acepta llaves
 const app = express();
 app.use(cors());
 app.use(express.json());
+// Para probar que Render está prendido
+app.get('/ping', (req, res) => {
+  res.json({ ok: true, mensaje: 'CompoScan backend prendido' });
+});
+
+app.get('/', (req, res) => {
+  res.json({ ok: true, mensaje: 'Usa /buscar?q=BD139' });
+});
 
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.GEMINI_API_KEY || '';
