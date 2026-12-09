@@ -897,7 +897,7 @@ class _CompoScanHomeState extends State<CompoScanHome> {
   // V31: La IP YA NO es fija en codigo. Se guarda en el cel y la cambias desde la app.
   // Si tu router te cambia la IP (lo mas comun: de 192.168.1.2 a 192.168.1.5), ya no tienes que editar codigo ni recompilar.
   // Solo le picas al engrane arriba o al boton "Cambiar IP" que sale en el error rojo.
-  String _backendUrl = 'https://composcan-backend.onrender.com';
+  String _backendUrl = 'https://composcan-clean.onrender.com/';
   final _ctrlIp = TextEditingController();
   bool _probandoIp = false;
   String get _base => _backendUrl.trim().replaceAll(' ', '');
