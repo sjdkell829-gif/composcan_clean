@@ -1,18 +1,26 @@
 # CompoScan
 
-![Logo](icon.png)
+[Logo](icon.png)
 
 App para técnicos y estudiantes de electrónica. Busca un componente o un equipo por su modelo y te dice QUÉ es, CÓMO se cambia y CON QUÉ se cambia.
 
 Ejemplo: `IRFZ44N`, `BD139`, `TO-220`, `HP Pavilion`, `refrigerador`, `GameSir`.
 
+Funciona en Android y en iOS.
+
 ## Descargar
 
-**【entity-Android¦canonical_name=Android】, solo APK, sin 【entity-Play Store¦canonical_name=Play Store】:**
+**Android, solo APK, sin Play Store:**
 
 [Descargar CompoScan.apk](https://github.com/sjdkell829-gif/composcan_clean/releases/latest/download/CompoScan.apk)
 
-> Si te pide permiso para instalar apps desconocidas, dale en Permitir. Es normal porque no es de 【entity-Play Store¦canonical_name=Play Store】.
+> Si te pide permiso para instalar apps desconocidas, dale en Permitir. Es normal porque no es de Play Store.
+
+**iOS, solo IPA, sin App Store:**
+
+[Descargar CompoScan.ipa](https://github.com/sjdkell829-gif/composcan_clean/releases/latest/download/CompoScan.ipa)
+
+> El IPA no se instala como el APK. Bájalo y lo instalas con AltStore o Sideloadly desde tu computadora. En tu iPhone ve a Ajustes > General > VPN y administración de dispositivos y confía en el certificado.
 
 ## Qué hace
 
@@ -26,23 +34,28 @@ Ejemplo: `IRFZ44N`, `BD139`, `TO-220`, `HP Pavilion`, `refrigerador`, `GameSir`.
 
 ## Capturas
 
-![Captura 1](Imagen1.jpg)
-![Captura 2](Imagen2.jpg)
-![Captura 3](Imagen3.jpg)
-![Captura 4](Imagen4.jpg)
-![Captura 5](Imagen%205.jpg)
-![Captura 6](Imagen%206.jpg)
-![Captura 7](Imagen7.jpg)
-![Captura 8](Imagen8.jpg)
+[Captura 1](Imagen1.jpg)
+[Captura 2](Imagen2.jpg)
+[Captura 3](Imagen3.jpg)
+[Captura 4](Imagen4.jpg)
+[Captura 5](Imagen%205.jpg)
+[Captura 6](Imagen%206.jpg)
+[Captura 7](Imagen7.jpg)
+[Captura 8](Imagen8.jpg)
 
 ## Cómo funciona
 
-- **App:** Flutter, 【entity-Android¦canonical_name=Android】.
+- **App:** Flutter, Android y iOS.
 - **Backend:** Node.js en Render, siempre prendido para que jale en cualquier cel sin meter IP.
 - **Backend URL:** `https://composcan-clean.onrender.com`
 - **Búsqueda nueva:** usa el backend + IA para traer info real.
 - **Búsqueda local:** usa los componentes que ya trae la app, sin internet.
+- **Cada Release:** cuando se sube un tag como `v1.0.5`, GitHub Actions arma los 2 archivos en automático, `CompoScan.apk` y `CompoScan.ipa`, y los publica en el mismo Release.
 
 ## Probar el backend
 
 Si quieres ver que el backend está prendido, abre en el navegador:
+
+`https://composcan-clean.onrender.com/ping`
+
+Te debe salir algo como `{"ok":true,"mensaje":"CompoScan backend prendido"}`.
