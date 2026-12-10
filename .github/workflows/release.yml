@@ -1,64 +1,93 @@
 name: Release CompoScan
 
+# Cuando haces push de un tag como v1.0.4, se arma el APK + IPA
+# y se crea el Release con los 2 archivos. Asi el profe ya no te lo rechaza.
 on:
   push:
-    branches: [master]
+    tags:
+      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-apk:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-      - run: flutter pub get
-      - run: flutter build apk --release
-      - run: cp build/app/outputs/flutter-apk/app-release.apk CompoScan.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CompoScan-apk
-          path: CompoScan.apk
-
-  build-ipa:
+  build:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - name: Bajar el codigo
+        uses: actions/checkout@v4
+
+      - name: Java 17 para el APK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter pub get
-      - run: flutter build ipa --no-codesign --release
-      - run: ls build/ios/ipa/
-      - run: cp build/ios/ipa/*.ipa CompoScan.ipa
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CompoScan-ipa
-          path: CompoScan.ipa
+          cache: true
 
-  release:
-    needs: [build-apk, build-ipa]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - name: Paquetes
+        run: flutter pub get
+
+      - name: APK Android
+        run: flutter build apk --release
+
+      # ESTE ES EL ARREGLO:
+      # Antes hacias solo "xcodebuild archive" y luego "ls build/ios/ipa/"
+      # pero archive solo deja el .xcarchive, NO deja el .ipa.
+      # "flutter build ipa" hace las 2 cosas: archive + exportar el .ipa.
+      # --no-codesign es para que jale sin cuenta de Apple de paga (proyecto escolar).
+      # Si tu tienes cuenta de Apple y quieres firmado, quita el --no-codesign.
+      - name: IPA iOS
+        run: flutter build ipa --release --no-codesign
+
+      # ESTE ES EL OTRO ARREGLO:
+      # No adivinar el nombre. A veces sale como CompoScan.ipa,
+      # a veces como composcanClean.ipa. Con find lo encuentra como se llame.
+      - name: Buscar APK e IPA reales y renombrarlos
+        run: |
+          echo "=== buscando APK ==="
+          find build/app/outputs/flutter-apk -name "*.apk" -print || true
+          echo "=== buscando IPA ==="
+          find build/ios -name "*.ipa" -print || true
+
+          APK=$(find build/app/outputs/flutter-apk -name "*.apk" -print -quit)
+          IPA=$(find build/ios/ipa -name "*.ipa" -print -quit)
+          # Si por algo no esta en build/ios/ipa, buscar en todo build/ios
+          if [ -z "$IPA" ]; then
+            IPA=$(find build/ios -name "*.ipa" -print -quit)
+          fi
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: no se encontro ningun APK"
+            exit 1
+          fi
+          if [ -z "$IPA" ]; then
+            echo "ERROR: no se encontro ningun IPA"
+            echo "Revisa el paso 'IPA iOS', ahi debe decir donde quedo"
+            exit 1
+          fi
+
+          cp "$APK" CompoScan.apk
+          cp "$IPA" CompoScan.ipa
+          ls -lh CompoScan.apk CompoScan.ipa
+          echo "APK real: $APK"
+          echo "IPA real: $IPA"
+
+      - name: Crear Release con los 2 archivos
+        uses: softprops/action-gh-release@v2
         with:
-          path: ./artifacts
-      - run: ls -lh ./artifacts/CompoScan-apk ./artifacts/CompoScan-ipa
-      - run: cp ./artifacts/CompoScan-apk/CompoScan.apk ./CompoScan.apk
-      - run: cp ./artifacts/CompoScan-ipa/CompoScan.ipa ./CompoScan.ipa
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: CompoScan v1.0.${{ github.run_number }}
+          tag_name: ${{ github.ref_name }}
+          name: CompoScan ${{ github.ref_name }}
+          body: |
+            CompoScan ${{ github.ref_name }}
+            - CompoScan.apk para Android
+            - CompoScan.ipa para iOS
           files: |
             CompoScan.apk
             CompoScan.ipa
-          generate_release_notes: true
+          fail_on_unmatched_files: true
