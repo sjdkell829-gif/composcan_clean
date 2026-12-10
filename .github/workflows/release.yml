@@ -2,7 +2,7 @@ name: Release CompoScan
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
 
 permissions:
   contents: write
@@ -11,33 +11,54 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
           java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+          distribution: 'temurin'
+      - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk CompoScan.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CompoScan-apk
+          path: CompoScan.apk
 
-      - name: Pub get
-        run: flutter pub get
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - run: flutter pub get
+      - run: flutter build ipa --no-codesign --release
+      - run: ls build/ios/ipa/
+      - run: cp build/ios/ipa/*.ipa CompoScan.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CompoScan-ipa
+          path: CompoScan.ipa
 
-      - name: Build APK release
-        run: flutter build apk --release
-
-      - name: Renombrar APK a nombre estandar
-        run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/CompoScan.apk
-
-      - name: Crear Release automatico
-        uses: softprops/action-gh-release@v2
+  release:
+    needs: [build-apk, build-ipa]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ./artifacts
+      - run: ls -lh ./artifacts/CompoScan-apk ./artifacts/CompoScan-ipa
+      - run: cp ./artifacts/CompoScan-apk/CompoScan.apk ./CompoScan.apk
+      - run: cp ./artifacts/CompoScan-ipa/CompoScan.ipa ./CompoScan.ipa
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: CompoScan v1.0.${{ github.run_number }}
-          files: build/app/outputs/flutter-apk/CompoScan.apk
+          files: |
+            CompoScan.apk
+            CompoScan.ipa
           generate_release_notes: true
