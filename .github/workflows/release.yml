@@ -1,64 +1,59 @@
-name: Release CompoScan
+name: Release CompoScan Android
 
+# Solo Android, sin IPA. Cuando subes un tag como v1.0.6, arma el APK y lo publica.
 on:
   push:
-    branches: [master]
+    tags:
+      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Bajar el codigo
+        uses: actions/checkout@v4
+
+      - name: Java 17 para el APK
+        uses: actions/setup-java@v4
         with:
-          java-version: '17'
           distribution: 'temurin'
-      - uses: subosito/flutter-action@v2
+          java-version: '17'
+
+      - name: Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-      - run: flutter pub get
-      - run: flutter build apk --release
-      - run: cp build/app/outputs/flutter-apk/app-release.apk CompoScan.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CompoScan-apk
-          path: CompoScan.apk
+          cache: true
 
-  build-ipa:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-      - run: flutter pub get
-      - run: flutter build ipa --no-codesign --release
-      - run: ls build/ios/ipa/
-      - run: cp build/ios/ipa/*.ipa CompoScan.ipa
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CompoScan-ipa
-          path: CompoScan.ipa
+      - name: Paquetes
+        run: flutter pub get
 
-  release:
-    needs: [build-apk, build-ipa]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - name: APK Android
+        run: flutter build apk --release
+
+      - name: Buscar APK real y renombrarlo
+        run: |
+          APK=$(find build/app/outputs/flutter-apk -name "*.apk" -print -quit)
+          if [ -z "$APK" ]; then
+            echo "ERROR: no se encontro ningun APK"
+            exit 1
+          fi
+          cp "$APK" CompoScan.apk
+          ls -lh CompoScan.apk
+          echo "APK real: $APK"
+
+      - name: Crear Release solo con APK
+        uses: softprops/action-gh-release@v2
         with:
-          path: ./artifacts
-      - run: ls -lh ./artifacts/CompoScan-apk ./artifacts/CompoScan-ipa
-      - run: cp ./artifacts/CompoScan-apk/CompoScan.apk ./CompoScan.apk
-      - run: cp ./artifacts/CompoScan-ipa/CompoScan.ipa ./CompoScan.ipa
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: CompoScan v1.0.${{ github.run_number }}
+          tag_name: ${{ github.ref_name }}
+          name: CompoScan ${{ github.ref_name }}
+          body: |
+            CompoScan ${{ github.ref_name }}
+            - CompoScan.apk para Android
           files: |
             CompoScan.apk
-            CompoScan.ipa
-          generate_release_notes: true
+          fail_on_unmatched_files: true
