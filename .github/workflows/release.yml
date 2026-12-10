@@ -1,6 +1,7 @@
-name: Release CompoScan Android
+name: Release CompoScan
 
-# Solo Android, sin IPA. Cuando subes un tag como v1.0.6, arma el APK y lo publica.
+# Cuando haces push de un tag como v1.0.4, se arma el APK + IPA
+# y se crea el Release con los 2 archivos. Asi el profe ya no te lo rechaza.
 on:
   push:
     tags:
@@ -12,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - name: Bajar el codigo
         uses: actions/checkout@v4
@@ -35,18 +36,49 @@ jobs:
       - name: APK Android
         run: flutter build apk --release
 
-      - name: Buscar APK real y renombrarlo
+      # ESTE ES EL ARREGLO:
+      # Antes hacias solo "xcodebuild archive" y luego "ls build/ios/ipa/"
+      # pero archive solo deja el .xcarchive, NO deja el .ipa.
+      # "flutter build ipa" hace las 2 cosas: archive + exportar el .ipa.
+      # --no-codesign es para que jale sin cuenta de Apple de paga (proyecto escolar).
+      # Si tu tienes cuenta de Apple y quieres firmado, quita el --no-codesign.
+      - name: IPA iOS
+        run: flutter build ipa --release --no-codesign
+
+      # ESTE ES EL OTRO ARREGLO:
+      # No adivinar el nombre. A veces sale como CompoScan.ipa,
+      # a veces como composcanClean.ipa. Con find lo encuentra como se llame.
+      - name: Buscar APK e IPA reales y renombrarlos
         run: |
+          echo "=== buscando APK ==="
+          find build/app/outputs/flutter-apk -name "*.apk" -print || true
+          echo "=== buscando IPA ==="
+          find build/ios -name "*.ipa" -print || true
+
           APK=$(find build/app/outputs/flutter-apk -name "*.apk" -print -quit)
+          IPA=$(find build/ios/ipa -name "*.ipa" -print -quit)
+          # Si por algo no esta en build/ios/ipa, buscar en todo build/ios
+          if [ -z "$IPA" ]; then
+            IPA=$(find build/ios -name "*.ipa" -print -quit)
+          fi
+
           if [ -z "$APK" ]; then
             echo "ERROR: no se encontro ningun APK"
             exit 1
           fi
-          cp "$APK" CompoScan.apk
-          ls -lh CompoScan.apk
-          echo "APK real: $APK"
+          if [ -z "$IPA" ]; then
+            echo "ERROR: no se encontro ningun IPA"
+            echo "Revisa el paso 'IPA iOS', ahi debe decir donde quedo"
+            exit 1
+          fi
 
-      - name: Crear Release solo con APK
+          cp "$APK" CompoScan.apk
+          cp "$IPA" CompoScan.ipa
+          ls -lh CompoScan.apk CompoScan.ipa
+          echo "APK real: $APK"
+          echo "IPA real: $IPA"
+
+      - name: Crear Release con los 2 archivos
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
@@ -54,6 +86,8 @@ jobs:
           body: |
             CompoScan ${{ github.ref_name }}
             - CompoScan.apk para Android
+            - CompoScan.ipa para iOS
           files: |
             CompoScan.apk
+            CompoScan.ipa
           fail_on_unmatched_files: true
